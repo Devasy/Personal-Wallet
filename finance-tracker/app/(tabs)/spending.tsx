@@ -12,41 +12,101 @@ export default function SpendingScreen() {
 
   const processSpendingData = (transactions) => {
     const spending = transactions.filter(t => t.type === 'debit' && !t.is_closed);
-    if (spending.length === 0) return;
+    if (spending.length === 0) {
+      setCategoryData([]);
+      setSummary(null);
+      return;
+    }
 
     const categoryMap = {};
+    const forWhomMap = {};
+    const monthlySpending = {};
     let totalSpending = 0;
 
     spending.forEach(t => {
       const category = t.category || 'Uncategorized';
+      const forWhom = t.for_whom || 'Unknown';
+      const month = new Date(t.date).toISOString().slice(0, 7);
+
+      // Category analysis
       if (!categoryMap[category]) {
-        categoryMap[category] = 0;
+        categoryMap[category] = { total: 0, count: 0, transactions: [] };
       }
-      categoryMap[category] += t.amount;
+      categoryMap[category].total += t.amount;
+      categoryMap[category].count += 1;
+      categoryMap[category].transactions.push(t);
+
+      // For whom analysis
+      if (!forWhomMap[forWhom]) {
+        forWhomMap[forWhom] = 0;
+      }
+      forWhomMap[forWhom] += t.amount;
+
+      // Monthly analysis
+      if (!monthlySpending[month]) {
+        monthlySpending[month] = 0;
+      }
+      monthlySpending[month] += t.amount;
+
       totalSpending += t.amount;
     });
 
-    const pieData = Object.keys(categoryMap).map((key, index) => ({
+    // Generate better colors
+    const generateColor = (index, total) => {
+      const hue = (index * 360 / total) % 360;
+      return `hsl(${hue}, 70%, 50%)`;
+    };
+
+    const categories = Object.keys(categoryMap);
+    const pieData = categories.map((key, index) => ({
       name: key,
-      amount: categoryMap[key],
-      color: `hsl(${(index * 40) % 360}, 70%, 50%)`,
+      amount: categoryMap[key].total,
+      color: generateColor(index, categories.length),
       legendFontColor: '#7F7F7F',
-      legendFontSize: 15,
+      legendFontSize: 12,
     }));
 
+    // Sort by amount for better visualization
+    pieData.sort((a, b) => b.amount - a.amount);
+
     setCategoryData(pieData);
+
+    // Enhanced summary
+    const topCategory = pieData[0];
+    const avgTransaction = totalSpending / spending.length;
+    const monthsWithSpending = Object.keys(monthlySpending).length;
+    const avgMonthlySpending = totalSpending / monthsWithSpending;
+
+    // Top spenders by For_Whom
+    const topForWhom = Object.entries(forWhomMap)
+      .sort(([,a], [,b]) => b - a)
+      .slice(0, 3);
 
     setSummary({
         totalSpending,
         totalTransactions: spending.length,
-        averageTransaction: totalSpending / spending.length,
-        topCategory: pieData.sort((a,b) => b.amount - a.amount)[0]
+        averageTransaction: avgTransaction,
+        topCategory,
+        monthsAnalyzed: monthsWithSpending,
+        avgMonthlySpending,
+        topForWhom,
+        categoriesCount: categories.length
     });
   };
 
   useFocusEffect(
     useCallback(() => {
-      getTransactions(processSpendingData);
+      const loadData = async () => {
+        try {
+          const transactions = await getTransactions();
+          processSpendingData(transactions);
+        } catch (error) {
+          console.error('Error loading transactions:', error);
+          setCategoryData([]);
+          setSummary(null);
+        }
+      };
+      loadData();
     }, [])
   );
 
@@ -64,17 +124,38 @@ export default function SpendingScreen() {
             backgroundColor={"transparent"}
             paddingLeft={"15"}
             absolute
+            hasLegend={true}
+            style={styles.chart}
           />
         ) : (
           <Text>No spending data to analyze.</Text>
         )}
         {summary && (
             <View style={styles.summaryContainer}>
-                <ThemedText style={styles.summaryTitle}>Spending Summary</ThemedText>
-                <ThemedText>Total Spending: ₹{summary.totalSpending.toFixed(2)}</ThemedText>
-                <ThemedText>Total Transactions: {summary.totalTransactions}</ThemedText>
-                <ThemedText>Average Transaction: ₹{summary.averageTransaction.toFixed(2)}</ThemedText>
-                {summary.topCategory && <ThemedText>Top Category: {summary.topCategory.name} (₹{summary.topCategory.amount.toFixed(2)})</ThemedText>}
+                <ThemedText style={styles.summaryTitle}>💳 Spending Summary</ThemedText>
+                <ThemedText>📊 Analysis Period: {summary.monthsAnalyzed} months</ThemedText>
+                <ThemedText>💰 Total Spending: ₹{summary.totalSpending.toFixed(2)}</ThemedText>
+                <ThemedText>📈 Total Transactions: {summary.totalTransactions}</ThemedText>
+                <ThemedText>📅 Avg Monthly Spending: ₹{summary.avgMonthlySpending.toFixed(2)}</ThemedText>
+                <ThemedText>🎯 Avg Transaction: ₹{summary.averageTransaction.toFixed(2)}</ThemedText>
+                <ThemedText>📂 Categories: {summary.categoriesCount}</ThemedText>
+                
+                {summary.topCategory && (
+                  <ThemedText style={styles.topCategoryText}>
+                    🏆 Top Category: {summary.topCategory.name} (₹{summary.topCategory.amount.toFixed(2)})
+                  </ThemedText>
+                )}
+                
+                {summary.topForWhom && summary.topForWhom.length > 0 && (
+                  <View style={styles.forWhomContainer}>
+                    <ThemedText style={styles.forWhomTitle}>👥 Top Spenders:</ThemedText>
+                    {summary.topForWhom.map(([person, amount], index) => (
+                      <ThemedText key={person} style={styles.forWhomItem}>
+                        {index + 1}. {person}: ₹{amount.toFixed(2)}
+                      </ThemedText>
+                    ))}
+                  </View>
+                )}
             </View>
         )}
       </ScrollView>
@@ -83,7 +164,15 @@ export default function SpendingScreen() {
 }
 
 const chartConfig = {
+    backgroundColor: '#e26a00',
+    backgroundGradientFrom: '#fb8c00',
+    backgroundGradientTo: '#ffa726',
+    decimalPlaces: 0,
     color: (opacity = 1) => `rgba(26, 255, 146, ${opacity})`,
+    labelColor: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
+    style: {
+      borderRadius: 16,
+    },
   };
 
 const styles = StyleSheet.create({
@@ -97,6 +186,10 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     textAlign: 'center',
   },
+  chart: {
+    marginVertical: 8,
+    borderRadius: 16,
+  },
   summaryContainer: {
     marginTop: 20,
     padding: 15,
@@ -107,5 +200,28 @@ const styles = StyleSheet.create({
       fontSize: 18,
       fontWeight: 'bold',
       marginBottom: 10,
+  },
+  topCategoryText: {
+      color: '#2E8B57',
+      fontWeight: 'bold',
+      marginTop: 8,
+  },
+  forWhomContainer: {
+      marginTop: 12,
+      padding: 8,
+      backgroundColor: '#f8f9fa',
+      borderRadius: 8,
+  },
+  forWhomTitle: {
+      fontSize: 16,
+      fontWeight: 'bold',
+      marginBottom: 6,
+      color: '#495057',
+  },
+  forWhomItem: {
+      fontSize: 14,
+      marginLeft: 8,
+      marginBottom: 2,
+      color: '#6c757d',
   }
 });
