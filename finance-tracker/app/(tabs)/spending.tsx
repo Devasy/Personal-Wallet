@@ -71,7 +71,7 @@ export default function SpendingScreen() {
         {summary && (
             <View style={styles.summaryContainer}>
                 <ThemedText style={styles.summaryTitle}>Spending Summary</ThemedText>
-                <ThemedText>Total Spending: ₹{summary.totalSpending.toFixed(2)}</TheThemedText>
+                <ThemedText>Total Spending: ₹{summary.totalSpending.toFixed(2)}</ThemedText>
                 <ThemedText>Total Transactions: {summary.totalTransactions}</ThemedText>
                 <ThemedText>Average Transaction: ₹{summary.averageTransaction.toFixed(2)}</ThemedText>
                 {summary.topCategory && <ThemedText>Top Category: {summary.topCategory.name} (₹{summary.topCategory.amount.toFixed(2)})</ThemedText>}
