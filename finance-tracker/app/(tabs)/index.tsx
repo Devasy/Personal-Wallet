@@ -1,15 +1,18 @@
 import { useState, useCallback } from 'react';
-import { StyleSheet, View, Text, FlatList, Button, Pressable, Alert } from 'react-native';
+import { StyleSheet, View, Text, FlatList, Pressable, Alert, SafeAreaView } from 'react-native';
 import { Link, useRouter, useFocusEffect } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { getTransactions, deleteTransaction, addTransaction, clearAllTransactions } from '../../db/Database';
 import { ThemedView } from '@/components/ThemedView';
 import { ThemedText } from '@/components/ThemedText';
+import { Colors } from '@/constants/Colors';
+import { useColorScheme } from '@/hooks/useColorScheme';
 
 export default function TransactionsScreen() {
   const [transactions, setTransactions] = useState([]);
   const router = useRouter();
+  const colorScheme = useColorScheme();
 
   const loadTransactions = useCallback(async () => {
     const loadedTransactions = await getTransactions();
@@ -85,7 +88,7 @@ export default function TransactionsScreen() {
 
   const renderItem = ({ item }) => (
     <Pressable onPress={() => router.push({ pathname: '/edit-transaction', params: { id: item.id } })}>
-        <View style={styles.transactionItem}>
+        <View style={[styles.transactionItem, { backgroundColor: Colors[colorScheme ?? 'light'].surface }]}>
             <View style={styles.transactionInfo}>
                 <ThemedText style={styles.description}>{item.description || 'No Description'}</ThemedText>
                 <ThemedText style={styles.category}>{item.category} - {item.for_whom}</ThemedText>
@@ -95,78 +98,134 @@ export default function TransactionsScreen() {
                 <ThemedText style={[styles.amount, item.type === 'credit' ? styles.credit : styles.debit]}>
                     {item.type === 'credit' ? '+' : '-'}₹{item.amount.toFixed(2)}
                 </ThemedText>
-                <Button title="Delete" onPress={() => handleDelete(item.id)} color="red" />
+                <Pressable onPress={() => handleDelete(item.id)} style={styles.deleteButton}>
+                    <ThemedText style={styles.deleteButtonText}>Delete</ThemedText>
+                </Pressable>
             </View>
         </View>
     </Pressable>
   );
 
   return (
-    <ThemedView style={styles.container}>
-      <View style={styles.buttonContainer}>
-        <Link href="/add-transaction" asChild>
-          <Button title="Add New Transaction" />
-        </Link>
-        <Button title="Import from CSV" onPress={handleImport} />
-      </View>
-      <FlatList
-        data={transactions}
-        renderItem={renderItem}
-        keyExtractor={item => item.id.toString()}
-        ListEmptyComponent={<Text>No transactions yet. Add one or import from CSV.</Text>}
-      />
-    </ThemedView>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: Colors[colorScheme ?? 'light'].background }]}>
+        <ThemedView style={[styles.container, { backgroundColor: Colors[colorScheme ?? 'light'].background }]}>
+        <View style={styles.header}>
+            <ThemedText type="title">Transactions</ThemedText>
+        </View>
+        <View style={styles.buttonContainer}>
+            <Link href="/add-transaction" asChild>
+              <Pressable style={styles.button}>
+                <ThemedText style={styles.buttonText}>Add New Transaction</ThemedText>
+              </Pressable>
+            </Link>
+            <Pressable style={styles.button} onPress={handleImport}>
+                <ThemedText style={styles.buttonText}>Import from CSV</ThemedText>
+            </Pressable>
+        </View>
+        <FlatList
+            data={transactions}
+            renderItem={renderItem}
+            keyExtractor={item => item.id.toString()}
+            ListEmptyComponent={<View style={styles.emptyListContainer}><ThemedText>No transactions yet.</ThemedText></View>}
+            contentContainerStyle={styles.listContentContainer}
+        />
+        </ThemedView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+    },
     container: {
       flex: 1,
-      padding: 10,
+      paddingHorizontal: 16,
+      paddingTop: 16,
+    },
+    header: {
+        marginBottom: 16,
     },
     buttonContainer: {
         flexDirection: 'row',
-        justifyContent: 'space-around',
-        marginBottom: 10,
+        justifyContent: 'space-between',
+        marginBottom: 16,
+    },
+    button: {
+        backgroundColor: Colors.light.tint,
+        paddingVertical: 12,
+        paddingHorizontal: 20,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    buttonText: {
+        color: 'white',
+        fontSize: 16,
+        fontWeight: '600',
     },
     transactionItem: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      padding: 15,
-      borderBottomWidth: 1,
-      borderBottomColor: '#ccc',
-      backgroundColor: '#f9f9f9',
-      marginVertical: 5,
-      borderRadius: 5,
+      padding: 16,
+      marginVertical: 8,
+      borderRadius: 8,
+      elevation: 1,
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 2,
     },
     transactionInfo: {
       flex: 1,
+      marginRight: 16,
     },
     description: {
       fontSize: 16,
-      fontWeight: 'bold',
+      fontWeight: '600',
     },
     category: {
       fontSize: 14,
-      color: '#666',
+      opacity: 0.8,
+      marginTop: 4,
     },
     date: {
         fontSize: 12,
-        color: '#999',
+        opacity: 0.6,
+        marginTop: 4,
     },
     transactionActions: {
         alignItems: 'flex-end',
     },
     amount: {
-      fontSize: 16,
-      fontWeight: 'bold',
-      marginBottom: 5,
+      fontSize: 18,
+      fontWeight: '700',
+      marginBottom: 8,
     },
     credit: {
-      color: 'green',
+      color: '#2e7d32', // A darker green
     },
     debit: {
-      color: 'red',
+      color: '#c62828', // A darker red
     },
+    deleteButton: {
+        backgroundColor: '#ef5350',
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+    },
+    deleteButtonText: {
+        color: 'white',
+        fontSize: 12,
+        fontWeight: '500',
+    },
+    emptyListContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginTop: 50,
+    },
+    listContentContainer: {
+        paddingBottom: 32,
+    }
   });
