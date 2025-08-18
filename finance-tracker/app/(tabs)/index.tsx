@@ -11,8 +11,9 @@ export default function TransactionsScreen() {
   const [transactions, setTransactions] = useState([]);
   const router = useRouter();
 
-  const loadTransactions = useCallback(() => {
-    getTransactions(setTransactions);
+  const loadTransactions = useCallback(async () => {
+    const loadedTransactions = await getTransactions();
+    setTransactions(loadedTransactions);
   }, []);
 
   useFocusEffect(
@@ -27,8 +28,9 @@ export default function TransactionsScreen() {
       "Are you sure you want to delete this transaction?",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "OK", onPress: () => {
-          deleteTransaction(id, loadTransactions);
+        { text: "OK", onPress: async () => {
+          await deleteTransaction(id);
+          loadTransactions();
         }}
       ]
     );
@@ -43,9 +45,9 @@ export default function TransactionsScreen() {
             { text: "OK", onPress: async () => {
                 try {
                     const result = await DocumentPicker.getDocumentAsync({ type: 'text/comma-separated-values' });
-                    if (result.type === 'success') {
-                        const content = await FileSystem.readAsStringAsync(result.uri);
-                        parseAndInsert(content);
+                    if (result.assets && result.assets.length > 0) {
+                        const content = await FileSystem.readAsStringAsync(result.assets[0].uri);
+                        await parseAndInsert(content);
                     }
                 } catch (err) {
                     console.error("Error picking document: ", err);
@@ -55,31 +57,30 @@ export default function TransactionsScreen() {
     )
   };
 
-  const parseAndInsert = (csvString) => {
+  const parseAndInsert = async (csvString) => {
     const rows = csvString.split('\n').slice(1); // Skip header row
-    clearAllTransactions(() => {
-        rows.forEach(row => {
-            const columns = row.split(',');
-            if (columns.length === 12) {
-                const transaction = {
-                    date: columns[0],
-                    account: columns[1],
-                    type: columns[2],
-                    amount: parseFloat(columns[3]),
-                    description: columns[4],
-                    category: columns[5],
-                    for_whom: columns[6],
-                    balance: parseFloat(columns[7]),
-                    is_closed: columns[8] === 'TRUE',
-                    group_id: columns[9],
-                    upi_type: columns[10],
-                    upi_recipient: columns[11],
-                };
-                addTransaction(transaction);
-            }
-        });
-        loadTransactions(); // Refresh list after import
-    })
+    await clearAllTransactions();
+    for (const row of rows) {
+        const columns = row.split(',');
+        if (columns.length === 12) {
+            const transaction = {
+                date: columns[0],
+                account: columns[1],
+                type: columns[2],
+                amount: parseFloat(columns[3]),
+                description: columns[4],
+                category: columns[5],
+                for_whom: columns[6],
+                balance: parseFloat(columns[7]),
+                is_closed: columns[8] === 'TRUE',
+                group_id: columns[9],
+                upi_type: columns[10],
+                upi_recipient: columns[11],
+            };
+            await addTransaction(transaction);
+        }
+    }
+    loadTransactions(); // Refresh list after import
   };
 
   const renderItem = ({ item }) => (

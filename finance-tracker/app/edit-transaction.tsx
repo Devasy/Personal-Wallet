@@ -25,28 +25,30 @@ export default function EditTransactionScreen() {
   const router = useRouter();
 
   useEffect(() => {
-    if (id) {
-      getTransactionById(parseInt(id), (fetchedTransaction) => {
-        if (fetchedTransaction) {
-          setTransaction(fetchedTransaction);
-          setDate(fetchedTransaction.date);
-          setAccount(fetchedTransaction.account);
-          setType(fetchedTransaction.type);
-          setAmount(fetchedTransaction.amount.toString());
-          setDescription(fetchedTransaction.description);
-          setCategory(fetchedTransaction.category);
-          setForWhom(fetchedTransaction.for_whom);
-          setBalance(fetchedTransaction.balance ? fetchedTransaction.balance.toString() : '');
-          setIsClosed(fetchedTransaction.is_closed === 1);
-          setGroupId(fetchedTransaction.group_id);
-          setUpiType(fetchedTransaction.upi_type);
-          setUpiRecipient(fetchedTransaction.upi_recipient);
+    const loadTransaction = async () => {
+        if (id) {
+            const fetchedTransaction = await getTransactionById(parseInt(id));
+            if (fetchedTransaction) {
+                setTransaction(fetchedTransaction);
+                setDate(fetchedTransaction.date);
+                setAccount(fetchedTransaction.account);
+                setType(fetchedTransaction.type);
+                setAmount(fetchedTransaction.amount.toString());
+                setDescription(fetchedTransaction.description);
+                setCategory(fetchedTransaction.category);
+                setForWhom(fetchedTransaction.for_whom);
+                setBalance(fetchedTransaction.balance ? fetchedTransaction.balance.toString() : '');
+                setIsClosed(fetchedTransaction.is_closed === 1);
+                setGroupId(fetchedTransaction.group_id);
+                setUpiType(fetchedTransaction.upi_type);
+                setUpiRecipient(fetchedTransaction.upi_recipient);
+            }
         }
-      });
-    }
+    };
+    loadTransaction();
   }, [id]);
 
-  const handleUpdate = () => {
+  const handleUpdate = async () => {
     const updatedTransaction = {
       date,
       account,
@@ -61,9 +63,8 @@ export default function EditTransactionScreen() {
       upi_type: upiType,
       upi_recipient: upiRecipient,
     };
-    updateTransaction(parseInt(id), updatedTransaction, () => {
-      router.back();
-    });
+    await updateTransaction(parseInt(id), updatedTransaction);
+    router.back();
   };
 
   if (!transaction) {

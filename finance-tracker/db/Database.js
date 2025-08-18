@@ -1,10 +1,17 @@
 import * as SQLite from 'expo-sqlite';
 
-const db = SQLite.openDatabase('finance.db');
+let db;
 
-const setupDatabase = () => {
-  db.transaction(tx => {
-    tx.executeSql(
+const openDatabase = async () => {
+    if (!db) {
+        db = await SQLite.openDatabaseAsync('finance.db');
+    }
+    return db;
+};
+
+const setupDatabase = async () => {
+    const db = await openDatabase();
+    await db.execAsync(
       `CREATE TABLE IF NOT EXISTS transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         date TEXT NOT NULL,
@@ -19,100 +26,61 @@ const setupDatabase = () => {
         group_id TEXT,
         upi_type TEXT,
         upi_recipient TEXT
-      );`,
-      [],
-      () => console.log('Database and table created successfully.'),
-      error => console.log('Error creating table: ', error)
+      );`
     );
-  });
+    console.log('Database and table created successfully.');
 };
 
-const getTransactions = (setTransactions) => {
-    db.transaction(tx => {
-        tx.executeSql(
-            'SELECT * FROM transactions ORDER BY date DESC;',
-            [],
-            (_, { rows: { _array } }) => setTransactions(_array),
-            (_, error) => console.log('Error fetching transactions: ', error)
-        );
-    });
+const getTransactions = async () => {
+    const db = await openDatabase();
+    const allRows = await db.getAllAsync('SELECT * FROM transactions ORDER BY date DESC;');
+    return allRows;
 };
 
-const addTransaction = (transaction, successCallback) => {
+const addTransaction = async (transaction) => {
+    const db = await openDatabase();
     const { date, account, type, amount, description, category, for_whom, balance, is_closed, group_id, upi_type, upi_recipient } = transaction;
-    db.transaction(tx => {
-        tx.executeSql(
-            'INSERT INTO transactions (date, account, type, amount, description, category, for_whom, balance, is_closed, group_id, upi_type, upi_recipient) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
-            [date, account, type, amount, description, category, for_whom, balance, is_closed ? 1 : 0, group_id, upi_type, upi_recipient],
-            (_, { insertId }) => {
-                console.log('Transaction added with ID: ', insertId);
-                if (successCallback) successCallback();
-            },
-            (_, error) => console.log('Error adding transaction: ', error)
-        );
-    });
+    const result = await db.runAsync(
+        'INSERT INTO transactions (date, account, type, amount, description, category, for_whom, balance, is_closed, group_id, upi_type, upi_recipient) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
+        [date, account, type, amount, description, category, for_whom, balance, is_closed ? 1 : 0, group_id, upi_type, upi_recipient]
+    );
+    console.log('Transaction added with ID: ', result.lastInsertRowId);
+    return result;
 };
 
-const updateTransaction = (id, transaction, successCallback) => {
+const updateTransaction = async (id, transaction) => {
+    const db = await openDatabase();
     const { date, account, type, amount, description, category, for_whom, balance, is_closed, group_id, upi_type, upi_recipient } = transaction;
-    db.transaction(tx => {
-        tx.executeSql(
-            'UPDATE transactions SET date = ?, account = ?, type = ?, amount = ?, description = ?, category = ?, for_whom = ?, balance = ?, is_closed = ?, group_id = ?, upi_type = ?, upi_recipient = ? WHERE id = ?;',
-            [date, account, type, amount, description, category, for_whom, balance, is_closed ? 1 : 0, group_id, upi_type, upi_recipient, id],
-            () => {
-                console.log('Transaction updated successfully');
-                if (successCallback) successCallback();
-            },
-            (_, error) => console.log('Error updating transaction: ', error)
-        );
-    });
+    const result = await db.runAsync(
+        'UPDATE transactions SET date = ?, account = ?, type = ?, amount = ?, description = ?, category = ?, for_whom = ?, balance = ?, is_closed = ?, group_id = ?, upi_type = ?, upi_recipient = ? WHERE id = ?;',
+        [date, account, type, amount, description, category, for_whom, balance, is_closed ? 1 : 0, group_id, upi_type, upi_recipient, id]
+    );
+    console.log('Transaction updated successfully');
+    return result;
 };
 
-const deleteTransaction = (id, successCallback) => {
-    db.transaction(tx => {
-        tx.executeSql(
-            'DELETE FROM transactions WHERE id = ?;',
-            [id],
-            () => {
-                console.log('Transaction deleted successfully');
-                if (successCallback) successCallback();
-            },
-            (_, error) => console.log('Error deleting transaction: ', error)
-        );
-    });
+const deleteTransaction = async (id) => {
+    const db = await openDatabase();
+    const result = await db.runAsync('DELETE FROM transactions WHERE id = ?;', [id]);
+    console.log('Transaction deleted successfully');
+    return result;
 };
 
-const getTransactionById = (id, setTransaction) => {
-    db.transaction(tx => {
-        tx.executeSql(
-            'SELECT * FROM transactions WHERE id = ?;',
-            [id],
-            (_, { rows: { _array } }) => {
-                if (_array.length > 0) {
-                    setTransaction(_array[0]);
-                }
-            },
-            (_, error) => console.log('Error fetching transaction by ID: ', error)
-        );
-    });
+const getTransactionById = async (id) => {
+    const db = await openDatabase();
+    const transaction = await db.getFirstAsync('SELECT * FROM transactions WHERE id = ?;', [id]);
+    return transaction;
 };
 
-const clearAllTransactions = (successCallback) => {
-    db.transaction(tx => {
-        tx.executeSql(
-            'DELETE FROM transactions;',
-            [],
-            () => {
-                console.log('All transactions deleted successfully');
-                if (successCallback) successCallback();
-            },
-            (_, error) => console.log('Error deleting all transactions: ', error)
-        );
-    });
+const clearAllTransactions = async () => {
+    const db = await openDatabase();
+    const result = await db.runAsync('DELETE FROM transactions;');
+    console.log('All transactions deleted successfully');
+    return result;
 };
 
 export {
-    db,
+    openDatabase,
     setupDatabase,
     getTransactions,
     getTransactionById,

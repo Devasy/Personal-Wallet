@@ -21,7 +21,7 @@ export default function AddTransactionScreen() {
 
   const router = useRouter();
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const transaction = {
       date,
       account,
@@ -36,9 +36,8 @@ export default function AddTransactionScreen() {
       upi_type: upiType,
       upi_recipient: upiRecipient,
     };
-    addTransaction(transaction, () => {
-      router.back();
-    });
+    await addTransaction(transaction);
+    router.back();
   };
 
   return (
