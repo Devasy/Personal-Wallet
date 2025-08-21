@@ -1,0 +1,456 @@
+import 'dart:async';
+import 'package:sqflite/sqflite.dart' hide Transaction;
+import 'package:path/path.dart';
+import 'package:uuid/uuid.dart';
+import '../models/transaction.dart';
+import '../models/account.dart';
+import '../models/currency.dart';
+
+class DatabaseService {
+  static const _databaseName = 'expense_tracker.db';
+  static const _databaseVersion = 1;
+
+  static Database? _database;
+
+  Future<Database> get database async {
+    _database ??= await _initDatabase();
+    return _database!;
+  }
+
+  Future<Database> _initDatabase() async {
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, _databaseName);
+
+    return await openDatabase(
+      path,
+      version: _databaseVersion,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
+    );
+  }
+
+  Future<void> _onCreate(Database db, int version) async {
+    // Create currencies table
+    await db.execute('''
+      CREATE TABLE currencies (
+        code TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        exchange_rate REAL NOT NULL DEFAULT 1.0,
+        is_primary INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // Create accounts table
+    await db.execute('''
+      CREATE TABLE accounts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        balance REAL NOT NULL DEFAULT 0,
+        currency_code TEXT NOT NULL DEFAULT 'USD',
+        color INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        is_debt INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (currency_code) REFERENCES currencies (code)
+      )
+    ''');
+
+    // Create transactions table
+    await db.execute('''
+      CREATE TABLE transactions (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL,
+        description TEXT NOT NULL,
+        amount REAL NOT NULL,
+        original_currency TEXT NOT NULL,
+        converted_amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        for_whom TEXT,
+        is_debit INTEGER NOT NULL,
+        timestamp INTEGER NOT NULL,
+        notes TEXT,
+        receipt_path TEXT,
+        FOREIGN KEY (account_id) REFERENCES accounts (id),
+        FOREIGN KEY (original_currency) REFERENCES currencies (code)
+      )
+    ''');
+
+    // Create categories table
+    await db.execute('''
+      CREATE TABLE categories (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        parent_category TEXT,
+        icon_name TEXT,
+        is_custom INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // Create indexes for better performance
+    await db.execute(
+      'CREATE INDEX idx_transactions_timestamp ON transactions (timestamp DESC)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_transactions_account ON transactions (account_id)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_transactions_category ON transactions (category)',
+    );
+
+    // Insert default currencies
+    for (final currency in SupportedCurrencies.all) {
+      await db.insert('currencies', currency.toMap());
+    }
+
+    // Insert default account if none exists
+    await _insertDefaultAccount(db);
+
+    // Insert sample transactions for demo purposes only if database is empty
+    await _insertSampleTransactionsIfEmpty(db);
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    // Handle database upgrades here
+  }
+
+  Future<void> _insertDefaultAccount(Database db) async {
+    final defaultAccount = Account(
+      id: 'default_account',
+      name: 'Cash',
+      type: AccountType.cash,
+      balance: 0.0,
+      currencyCode: 'USD',
+      color: 0xFF4CAF50,
+      createdAt: DateTime.now(),
+    );
+
+    await db.insert('accounts', defaultAccount.toMap());
+  }
+
+  Future<void> _insertSampleTransactionsIfEmpty(Database db) async {
+    // Check if any transactions already exist
+    final List<Map<String, dynamic>> existingTransactions = await db.query(
+      'transactions',
+      limit: 1,
+    );
+
+    // Only insert sample data if no transactions exist
+    if (existingTransactions.isNotEmpty) {
+      return;
+    }
+
+    final now = DateTime.now();
+    final uuid = const Uuid();
+
+    // Sample transactions for demonstration
+    final sampleTransactions = [
+      Transaction(
+        id: uuid.v4(),
+        accountId: 'default_account',
+        description: 'Grocery Shopping',
+        amount: 85.50,
+        originalCurrency: 'USD',
+        convertedAmount: 85.50,
+        category: 'Food & Dining',
+        isDebit: true,
+        timestamp: now.subtract(const Duration(days: 1)),
+        forWhom: 'Family',
+      ),
+      Transaction(
+        id: uuid.v4(),
+        accountId: 'default_account',
+        description: 'Coffee',
+        amount: 4.25,
+        originalCurrency: 'USD',
+        convertedAmount: 4.25,
+        category: 'Food & Dining',
+        isDebit: true,
+        timestamp: now.subtract(const Duration(days: 2)),
+        forWhom: 'Self',
+      ),
+      Transaction(
+        id: uuid.v4(),
+        accountId: 'default_account',
+        description: 'Salary',
+        amount: 3500.0,
+        originalCurrency: 'USD',
+        convertedAmount: 3500.0,
+        category: 'Income',
+        isDebit: false,
+        timestamp: now.subtract(const Duration(days: 3)),
+      ),
+      Transaction(
+        id: uuid.v4(),
+        accountId: 'default_account',
+        description: 'Gas Station',
+        amount: 45.0,
+        originalCurrency: 'USD',
+        convertedAmount: 45.0,
+        category: 'Transportation',
+        isDebit: true,
+        timestamp: now.subtract(const Duration(days: 4)),
+        forWhom: 'Self',
+      ),
+      Transaction(
+        id: uuid.v4(),
+        accountId: 'default_account',
+        description: 'Movie Tickets',
+        amount: 24.0,
+        originalCurrency: 'USD',
+        convertedAmount: 24.0,
+        category: 'Entertainment',
+        isDebit: true,
+        timestamp: now.subtract(const Duration(days: 5)),
+        forWhom: 'Family',
+      ),
+    ];
+
+    for (final transaction in sampleTransactions) {
+      await db.insert('transactions', transaction.toMap());
+    }
+  }
+
+  // Transaction operations
+  Future<String> insertTransaction(Transaction transaction) async {
+    final db = await database;
+    await db.insert('transactions', transaction.toMap());
+
+    // Update account balance
+    await _updateAccountBalance(transaction.accountId);
+
+    return transaction.id;
+  }
+
+  Future<void> updateTransaction(Transaction transaction) async {
+    final db = await database;
+    await db.update(
+      'transactions',
+      transaction.toMap(),
+      where: 'id = ?',
+      whereArgs: [transaction.id],
+    );
+
+    // Update account balance
+    await _updateAccountBalance(transaction.accountId);
+  }
+
+  Future<void> deleteTransaction(String id) async {
+    final db = await database;
+    final transaction = await getTransaction(id);
+
+    await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+
+    if (transaction != null) {
+      // Update account balance
+      await _updateAccountBalance(transaction.accountId);
+    }
+  }
+
+  // Add sample data for demo purposes
+  Future<void> insertSampleData() async {
+    final db = await database;
+    await _insertSampleTransactionsIfEmpty(db);
+  }
+
+  Future<Transaction?> getTransaction(String id) async {
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'transactions',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+
+    if (maps.isNotEmpty) {
+      return Transaction.fromMap(maps.first);
+    }
+    return null;
+  }
+
+  Future<List<Transaction>> getTransactions({
+    int? limit,
+    int? offset,
+    String? accountId,
+    String? category,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final db = await database;
+
+    String where = '';
+    List<dynamic> whereArgs = [];
+
+    if (accountId != null) {
+      where += 'account_id = ?';
+      whereArgs.add(accountId);
+    }
+
+    if (category != null) {
+      if (where.isNotEmpty) where += ' AND ';
+      where += 'category = ?';
+      whereArgs.add(category);
+    }
+
+    if (startDate != null) {
+      if (where.isNotEmpty) where += ' AND ';
+      where += 'timestamp >= ?';
+      whereArgs.add(startDate.millisecondsSinceEpoch);
+    }
+
+    if (endDate != null) {
+      if (where.isNotEmpty) where += ' AND ';
+      where += 'timestamp <= ?';
+      whereArgs.add(endDate.millisecondsSinceEpoch);
+    }
+
+    final List<Map<String, dynamic>> maps = await db.query(
+      'transactions',
+      where: where.isEmpty ? null : where,
+      whereArgs: whereArgs.isEmpty ? null : whereArgs,
+      orderBy: 'timestamp DESC',
+      limit: limit,
+      offset: offset,
+    );
+
+    return List.generate(maps.length, (i) {
+      return Transaction.fromMap(maps[i]);
+    });
+  }
+
+  // Account operations
+  Future<String> insertAccount(Account account) async {
+    final db = await database;
+    await db.insert('accounts', account.toMap());
+    return account.id;
+  }
+
+  Future<void> updateAccount(Account account) async {
+    final db = await database;
+    await db.update(
+      'accounts',
+      account.toMap(),
+      where: 'id = ?',
+      whereArgs: [account.id],
+    );
+  }
+
+  Future<void> deleteAccount(String id) async {
+    final db = await database;
+    await db.delete('accounts', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<Account?> getAccount(String id) async {
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'accounts',
+      where: 'id = ? AND is_active = 1',
+      whereArgs: [id],
+    );
+
+    if (maps.isNotEmpty) {
+      return Account.fromMap(maps.first);
+    }
+    return null;
+  }
+
+  Future<List<Account>> getAccounts() async {
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'accounts',
+      where: 'is_active = 1',
+      orderBy: 'created_at DESC',
+    );
+
+    return List.generate(maps.length, (i) {
+      return Account.fromMap(maps[i]);
+    });
+  }
+
+  Future<Account?> getDefaultAccount() async {
+    final accounts = await getAccounts();
+    return accounts.isNotEmpty ? accounts.first : null;
+  }
+
+  Future<void> _updateAccountBalance(String accountId) async {
+    final db = await database;
+
+    // Calculate total from transactions
+    final result = await db.rawQuery(
+      '''
+      SELECT 
+        SUM(CASE WHEN is_debit = 0 THEN converted_amount ELSE 0 END) as total_income,
+        SUM(CASE WHEN is_debit = 1 THEN converted_amount ELSE 0 END) as total_expense
+      FROM transactions 
+      WHERE account_id = ?
+    ''',
+      [accountId],
+    );
+
+    final totalIncome =
+        (result.first['total_income'] as num?)?.toDouble() ?? 0.0;
+    final totalExpense =
+        (result.first['total_expense'] as num?)?.toDouble() ?? 0.0;
+    final balance = totalIncome - totalExpense;
+
+    await db.update(
+      'accounts',
+      {'balance': balance},
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+  }
+
+  // Net worth calculation
+  Future<double> getNetWorth() async {
+    final db = await database;
+
+    final result = await db.rawQuery('''
+      SELECT 
+        SUM(CASE WHEN is_debt = 0 THEN balance ELSE -balance END) as net_worth
+      FROM accounts 
+      WHERE is_active = 1
+    ''');
+
+    return (result.first['net_worth'] as num?)?.toDouble() ?? 0.0;
+  }
+
+  // Monthly data for charts
+  Future<Map<String, double>> getMonthlyData(DateTime month) async {
+    final db = await database;
+
+    final startOfMonth = DateTime(month.year, month.month, 1);
+    final endOfMonth = DateTime(
+      month.year,
+      month.month + 1,
+      1,
+    ).subtract(const Duration(milliseconds: 1));
+
+    final result = await db.rawQuery(
+      '''
+      SELECT 
+        SUM(CASE WHEN is_debit = 0 THEN converted_amount ELSE 0 END) as total_income,
+        SUM(CASE WHEN is_debit = 1 THEN converted_amount ELSE 0 END) as total_expense
+      FROM transactions 
+      WHERE timestamp >= ? AND timestamp <= ?
+    ''',
+      [startOfMonth.millisecondsSinceEpoch, endOfMonth.millisecondsSinceEpoch],
+    );
+
+    final totalIncome =
+        (result.first['total_income'] as num?)?.toDouble() ?? 0.0;
+    final totalExpense =
+        (result.first['total_expense'] as num?)?.toDouble() ?? 0.0;
+
+    return {'income': totalIncome, 'expense': totalExpense};
+  }
+
+  // Close database
+  Future<void> close() async {
+    final db = _database;
+    if (db != null) {
+      await db.close();
+      _database = null;
+    }
+  }
+}
