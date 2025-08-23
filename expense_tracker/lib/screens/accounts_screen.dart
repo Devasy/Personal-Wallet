@@ -545,7 +545,7 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
 
               // Account Type
               DropdownButtonFormField<AccountType>(
-                value: _selectedType,
+                initialValue: _selectedType,
                 decoration: const InputDecoration(
                   labelText: 'Account Type',
                   border: OutlineInputBorder(),
@@ -591,7 +591,7 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
 
               // Currency (for future use)
               DropdownButtonFormField<String>(
-                value: _selectedCurrency,
+                initialValue: _selectedCurrency,
                 decoration: const InputDecoration(
                   labelText: 'Currency',
                   border: OutlineInputBorder(),
