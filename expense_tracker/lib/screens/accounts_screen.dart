@@ -33,12 +33,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Accounts'),
-        actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadAccounts),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Accounts')),
       body: Consumer2<AccountProvider, TransactionProvider>(
         builder: (context, accountProvider, transactionProvider, child) {
           if (accountProvider.isLoading) {

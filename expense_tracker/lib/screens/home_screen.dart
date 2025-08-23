@@ -48,12 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Expense Tracker'),
-        actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _onRefresh),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Expense Tracker')),
       body: RefreshIndicator(
         onRefresh: _onRefresh,
         child: Consumer2<AccountProvider, TransactionProvider>(
