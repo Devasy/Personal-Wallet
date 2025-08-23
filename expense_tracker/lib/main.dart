@@ -107,7 +107,24 @@ class _MainScreenState extends State<MainScreen> {
     // Schedule the data loading after the first frame is built
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadInitialData();
+      _setupProviderCallbacks();
     });
+  }
+
+  void _setupProviderCallbacks() {
+    final accountProvider = Provider.of<AccountProvider>(
+      context,
+      listen: false,
+    );
+    final transactionProvider = Provider.of<TransactionProvider>(
+      context,
+      listen: false,
+    );
+
+    // Set up callback so transaction changes refresh account balances
+    transactionProvider.onBalanceChanged = () {
+      accountProvider.loadAccounts();
+    };
   }
 
   Future<void> _loadInitialData() async {

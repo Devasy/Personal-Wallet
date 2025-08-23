@@ -8,7 +8,7 @@ import '../models/currency.dart';
 
 class DatabaseService {
   static const _databaseName = 'expense_tracker.db';
-  static const _databaseVersion = 1;
+  static const _databaseVersion = 2;
 
   static Database? _database;
 
@@ -48,6 +48,7 @@ class DatabaseService {
         name TEXT NOT NULL,
         type TEXT NOT NULL,
         balance REAL NOT NULL DEFAULT 0,
+        initial_balance REAL NOT NULL DEFAULT 0,
         currency_code TEXT NOT NULL DEFAULT 'USD',
         color INTEGER NOT NULL,
         created_at INTEGER NOT NULL,
@@ -112,7 +113,15 @@ class DatabaseService {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Handle database upgrades here
+    if (oldVersion < 2) {
+      // Add initial_balance column to accounts table
+      await db.execute(
+        'ALTER TABLE accounts ADD COLUMN initial_balance REAL NOT NULL DEFAULT 0',
+      );
+
+      // Set initial_balance to current balance for existing accounts
+      await db.execute('UPDATE accounts SET initial_balance = balance');
+    }
   }
 
   Future<void> _insertDefaultAccount(Database db) async {
@@ -215,6 +224,13 @@ class DatabaseService {
   // Transaction operations
   Future<String> insertTransaction(Transaction transaction) async {
     final db = await database;
+
+    print('DEBUG: Inserting transaction:');
+    print('  Account ID: ${transaction.accountId}');
+    print('  Description: ${transaction.description}');
+    print('  Amount: ${transaction.convertedAmount}');
+    print('  Is Debit: ${transaction.isDebit}');
+
     await db.insert('transactions', transaction.toMap());
 
     // Update account balance
@@ -408,6 +424,22 @@ class DatabaseService {
   Future<void> _updateAccountBalance(String accountId) async {
     final db = await database;
 
+    // Get the account's initial balance
+    final accountResult = await db.query(
+      'accounts',
+      columns: ['initial_balance', 'name'],
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    double initialBalance = 0.0;
+    String accountName = 'Unknown';
+    if (accountResult.isNotEmpty) {
+      initialBalance =
+          (accountResult.first['initial_balance'] as num?)?.toDouble() ?? 0.0;
+      accountName = accountResult.first['name'] as String? ?? 'Unknown';
+    }
+
     // Calculate total from transactions
     final result = await db.rawQuery(
       '''
@@ -424,7 +456,15 @@ class DatabaseService {
         (result.first['total_income'] as num?)?.toDouble() ?? 0.0;
     final totalExpense =
         (result.first['total_expense'] as num?)?.toDouble() ?? 0.0;
-    final balance = totalIncome - totalExpense;
+
+    // Balance = initial balance + income - expenses
+    final balance = initialBalance + totalIncome - totalExpense;
+
+    print('DEBUG: Updating balance for account $accountName ($accountId)');
+    print('  Initial balance: $initialBalance');
+    print('  Total income: $totalIncome');
+    print('  Total expense: $totalExpense');
+    print('  New balance: $balance');
 
     await db.update(
       'accounts',
@@ -439,7 +479,7 @@ class DatabaseService {
     final db = await database;
     await db.update(
       'accounts',
-      {'balance': balance},
+      {'balance': balance, 'initial_balance': balance},
       where: 'id = ?',
       whereArgs: [accountId],
     );
@@ -451,12 +491,159 @@ class DatabaseService {
     double balance,
   ) async {
     final db = await database;
-    await db.update(
+
+    print('DEBUG: Setting balance for account "$accountName" to $balance');
+
+    // Get the first account with this name (in case there are duplicates)
+    final accounts = await db.query(
       'accounts',
-      {'balance': balance},
       where: 'LOWER(TRIM(name)) = ?',
       whereArgs: [accountName.toLowerCase().trim()],
+      limit: 1,
     );
+
+    if (accounts.isNotEmpty) {
+      final accountId = accounts.first['id'] as String;
+      await db.update(
+        'accounts',
+        {'balance': balance, 'initial_balance': balance},
+        where: 'id = ?',
+        whereArgs: [accountId],
+      );
+      print('DEBUG: Updated account $accountId with name "$accountName"');
+    } else {
+      print('WARNING: No account found with name "$accountName"');
+    }
+  }
+
+  // Set account balance from CSV - calculates proper initial balance
+  Future<void> setAccountBalanceFromCSV(
+    String accountName,
+    double csvBalance,
+  ) async {
+    final db = await database;
+
+    print(
+      'DEBUG: Setting balance from CSV for account "$accountName" to $csvBalance',
+    );
+
+    // Get the first account with this name (in case there are duplicates)
+    final accounts = await db.query(
+      'accounts',
+      where: 'LOWER(TRIM(name)) = ?',
+      whereArgs: [accountName.toLowerCase().trim()],
+      limit: 1,
+    );
+
+    if (accounts.isNotEmpty) {
+      final accountId = accounts.first['id'] as String;
+
+      // Calculate current balance from transactions (starting from 0)
+      final result = await db.rawQuery(
+        '''
+        SELECT 
+          SUM(CASE WHEN is_debit = 0 THEN converted_amount ELSE 0 END) as total_income,
+          SUM(CASE WHEN is_debit = 1 THEN converted_amount ELSE 0 END) as total_expense
+        FROM transactions 
+        WHERE account_id = ?
+      ''',
+        [accountId],
+      );
+
+      final totalIncome =
+          (result.first['total_income'] as num?)?.toDouble() ?? 0.0;
+      final totalExpense =
+          (result.first['total_expense'] as num?)?.toDouble() ?? 0.0;
+      final computedBalance = totalIncome - totalExpense;
+
+      // The initial balance is the difference between CSV balance and computed balance
+      final initialBalance = csvBalance - computedBalance;
+
+      print(
+        'DEBUG: CSV balance: $csvBalance, Computed from transactions: $computedBalance',
+      );
+      print('DEBUG: Calculated initial balance: $initialBalance');
+      print(
+        'DEBUG: Verification: $initialBalance + $totalIncome - $totalExpense = ${initialBalance + totalIncome - totalExpense} (should equal $csvBalance)',
+      );
+
+      await db.update(
+        'accounts',
+        {'balance': csvBalance, 'initial_balance': initialBalance},
+        where: 'id = ?',
+        whereArgs: [accountId],
+      );
+      print(
+        'DEBUG: Updated account $accountId with CSV balance $csvBalance and initial balance $initialBalance',
+      );
+    } else {
+      print('WARNING: No account found with name "$accountName"');
+    }
+  }
+
+  // Method to clean up the database - removes duplicates and fixes balances
+  Future<void> cleanupDatabase() async {
+    print('DEBUG: Starting database cleanup...');
+
+    // 1. Remove duplicate accounts
+    await removeDuplicateAccounts();
+
+    // 2. Recalculate all account balances
+    final accounts = await getAccounts();
+    for (final account in accounts) {
+      await _updateAccountBalance(account.id);
+    }
+
+    print('DEBUG: Database cleanup completed');
+  }
+
+  // Clean up duplicate accounts (keep the first one found)
+  Future<void> removeDuplicateAccounts() async {
+    final db = await database;
+
+    // Get all accounts grouped by name (case-insensitive)
+    final accounts = await getAccounts();
+    final accountsByName = <String, List<Account>>{};
+
+    for (final account in accounts) {
+      final normalizedName = account.name.toLowerCase().trim();
+      accountsByName.putIfAbsent(normalizedName, () => []).add(account);
+    }
+
+    // Remove duplicates (keep the first one)
+    for (final entry in accountsByName.entries) {
+      if (entry.value.length > 1) {
+        print(
+          'DEBUG: Found ${entry.value.length} accounts with name "${entry.key}"',
+        );
+
+        // Keep the first account, delete the rest
+        for (int i = 1; i < entry.value.length; i++) {
+          final duplicateAccount = entry.value[i];
+          print(
+            'DEBUG: Removing duplicate account ${duplicateAccount.id} (${duplicateAccount.name})',
+          );
+
+          // Move transactions from duplicate to the main account
+          await db.update(
+            'transactions',
+            {'account_id': entry.value[0].id},
+            where: 'account_id = ?',
+            whereArgs: [duplicateAccount.id],
+          );
+
+          // Delete the duplicate account
+          await db.delete(
+            'accounts',
+            where: 'id = ?',
+            whereArgs: [duplicateAccount.id],
+          );
+        }
+
+        // Recalculate balance for the remaining account
+        await _updateAccountBalance(entry.value[0].id);
+      }
+    }
   }
 
   // Net worth calculation
