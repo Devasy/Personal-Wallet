@@ -280,16 +280,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
 
   Widget _buildTimePeriodSelector() {
     return Card(
+      elevation: 4,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Time Period',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            Row(
+              children: [
+                Icon(
+                  Icons.date_range,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Time Period',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -308,10 +319,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                       _loadAnalyticsData();
                     }
                   },
-                  selectedColor: Theme.of(
-                    context,
-                  ).primaryColor.withOpacity(0.2),
-                  checkmarkColor: Theme.of(context).primaryColor,
+                  selectedColor: Theme.of(context).colorScheme.primaryContainer,
+                  checkmarkColor: Theme.of(context).colorScheme.primary,
+                  labelStyle: TextStyle(
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.onPrimaryContainer
+                        : Theme.of(context).colorScheme.onSurface,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                  ),
                 );
               }).toList(),
             ),
@@ -463,6 +480,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
+            // Time Period Selector
+            _buildTimePeriodSelector(),
+            const SizedBox(height: 16),
+
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -560,80 +581,64 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
 
         return RefreshIndicator(
           onRefresh: _loadAnalyticsData,
-          child: ListView.builder(
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
-            itemCount: accounts.length,
-            itemBuilder: (context, index) {
-              final account = accounts[index];
-              final percentage = accountProvider.totalBalance > 0
-                  ? (account.balance / accountProvider.totalBalance * 100)
-                  : 0.0;
+            child: Column(
+              children: [
+                // Time Period Selector
+                _buildTimePeriodSelector(),
+                const SizedBox(height: 16),
 
-              return Card(
-                child: ListTile(
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Color(account.color),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      AppUtils.getAccountTypeIcon(account.type.name),
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(account.name),
-                  subtitle: Text(
-                    '${percentage.toStringAsFixed(1)}% of total balance',
-                  ),
-                  trailing: Text(
-                    AppUtils.formatCurrency(account.balance),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppUtils.getAmountColor(account.balance, false),
-                    ),
-                  ),
+                ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: accounts.length,
+                  itemBuilder: (context, index) {
+                    final account = accounts[index];
+                    final percentage = accountProvider.totalBalance > 0
+                        ? (account.balance / accountProvider.totalBalance * 100)
+                        : 0.0;
+
+                    return Card(
+                      child: ListTile(
+                        leading: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Color(account.color),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            AppUtils.getAccountTypeIcon(account.type.name),
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                        title: Text(account.name),
+                        subtitle: Text(
+                          '${percentage.toStringAsFixed(1)}% of total balance',
+                        ),
+                        trailing: Text(
+                          AppUtils.formatCurrency(account.balance),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppUtils.getAmountColor(
+                              account.balance,
+                              false,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
+              ],
+            ),
           ),
         );
       },
     );
-  }
-
-  List<PieChartSectionData> _buildPieChartSections() {
-    final total = _categoryData.values.fold(0.0, (sum, value) => sum + value);
-    final colors = [
-      Colors.blue,
-      Colors.red,
-      Colors.green,
-      Colors.orange,
-      Colors.purple,
-      Colors.teal,
-      Colors.pink,
-      Colors.amber,
-    ];
-
-    return _categoryData.entries.toList().asMap().entries.map((entry) {
-      final index = entry.key;
-      final categoryEntry = entry.value;
-      final percentage = (categoryEntry.value / total * 100);
-
-      return PieChartSectionData(
-        color: colors[index % colors.length],
-        value: categoryEntry.value,
-        title: '${percentage.toStringAsFixed(1)}%',
-        radius: 100,
-        titleStyle: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
-        ),
-      );
-    }).toList();
   }
 
   List<BarChartGroupData> _buildBarChartGroups() {
@@ -653,43 +658,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
         ],
       );
     }).toList();
-  }
-
-  Widget _buildCategoryItem(String category, double amount) {
-    final total = _categoryData.values.fold(0.0, (sum, value) => sum + value);
-    final percentage = total > 0 ? (amount / total * 100) : 0.0;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Icon(
-            AppUtils.getCategoryIcon(category.toLowerCase()),
-            size: 24,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(category, style: Theme.of(context).textTheme.titleMedium),
-                Text(
-                  '${percentage.toStringAsFixed(1)}%',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          Text(
-            AppUtils.formatCurrency(amount),
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildAnimatedCategoryItem(String category, double amount) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/account_provider.dart';
 import 'screens/home_screen.dart';
@@ -21,41 +22,63 @@ class PersonalWalletApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider(create: (_) => AccountProvider()),
       ],
-      child: MaterialApp(
-        title: 'Personal Wallet',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF2E7D32), // Green for money/wallet theme
-            brightness: Brightness.light,
-          ),
-          cardTheme: const CardThemeData(
-            elevation: 2,
-            margin: EdgeInsets.all(8),
-          ),
-          floatingActionButtonTheme: const FloatingActionButtonThemeData(
-            elevation: 4,
-          ),
-          appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
-        ),
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF2E7D32), // Green for money/wallet theme
-            brightness: Brightness.dark,
-          ),
-          cardTheme: const CardThemeData(
-            elevation: 2,
-            margin: EdgeInsets.all(8),
-          ),
-          floatingActionButtonTheme: const FloatingActionButtonThemeData(
-            elevation: 4,
-          ),
-          appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
-        ),
-        themeMode: ThemeMode.system,
-        home: const MainScreen(),
+      child: DynamicColorBuilder(
+        builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
+          // Fallback colors if dynamic colors are not available
+          ColorScheme lightColorScheme;
+          ColorScheme darkColorScheme;
+
+          if (lightDynamic != null && darkDynamic != null) {
+            // Use dynamic colors from Material You
+            lightColorScheme = lightDynamic.harmonized();
+            darkColorScheme = darkDynamic.harmonized();
+          } else {
+            // Fallback to a wallet-themed green color
+            lightColorScheme = ColorScheme.fromSeed(
+              seedColor: const Color(
+                0xFF2E7D32,
+              ), // Green for money/wallet theme
+              brightness: Brightness.light,
+            );
+            darkColorScheme = ColorScheme.fromSeed(
+              seedColor: const Color(
+                0xFF2E7D32,
+              ), // Green for money/wallet theme
+              brightness: Brightness.dark,
+            );
+          }
+
+          return MaterialApp(
+            title: 'Personal Wallet',
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              useMaterial3: true,
+              colorScheme: lightColorScheme,
+              cardTheme: const CardThemeData(
+                elevation: 2,
+                margin: EdgeInsets.all(8),
+              ),
+              floatingActionButtonTheme: const FloatingActionButtonThemeData(
+                elevation: 4,
+              ),
+              appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+            ),
+            darkTheme: ThemeData(
+              useMaterial3: true,
+              colorScheme: darkColorScheme,
+              cardTheme: const CardThemeData(
+                elevation: 2,
+                margin: EdgeInsets.all(8),
+              ),
+              floatingActionButtonTheme: const FloatingActionButtonThemeData(
+                elevation: 4,
+              ),
+              appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+            ),
+            themeMode: ThemeMode.system,
+            home: const MainScreen(),
+          );
+        },
       ),
     );
   }
