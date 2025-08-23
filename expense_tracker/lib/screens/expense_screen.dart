@@ -889,7 +889,7 @@ class _EditTransactionModalState extends State<_EditTransactionModal> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'For Whom (Optional)',
+          'For Whom',
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),

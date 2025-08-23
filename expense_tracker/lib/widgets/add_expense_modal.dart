@@ -532,7 +532,7 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'For Whom (Optional)',
+          'For Whom',
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
