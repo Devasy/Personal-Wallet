@@ -322,8 +322,15 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   void _editTransaction(Transaction transaction) {
-    // TODO: Navigate to edit transaction screen
-    AppUtils.showSuccessSnackBar(context, 'Edit feature coming soon!');
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _EditTransactionModal(transaction: transaction),
+    ).then((_) {
+      // Refresh transactions after editing
+      _loadTransactions();
+    });
   }
 
   Future<bool> _showDeleteConfirmation(Transaction transaction) async {
@@ -374,5 +381,594 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
     // Refresh the transactions list after adding
     _loadTransactions();
+  }
+}
+
+// Edit Transaction Modal
+class _EditTransactionModal extends StatefulWidget {
+  final Transaction transaction;
+
+  const _EditTransactionModal({required this.transaction});
+
+  @override
+  State<_EditTransactionModal> createState() => _EditTransactionModalState();
+}
+
+class _EditTransactionModalState extends State<_EditTransactionModal> {
+  final _formKey = GlobalKey<FormState>();
+  late TextEditingController _amountController;
+  late TextEditingController _descriptionController;
+  late TextEditingController _notesController;
+  late TextEditingController _forWhomController;
+
+  late String _selectedCategory;
+  late String _selectedAccountId;
+  late DateTime _selectedDate;
+  late TimeOfDay _selectedTime;
+  late bool _isExpense;
+  bool _isLoading = false;
+
+  final List<String> _expenseCategories = [
+    'Food & Dining',
+    'Transportation',
+    'Shopping',
+    'Entertainment',
+    'Bills & Utilities',
+    'Healthcare',
+    'Education',
+    'Travel',
+    'Personal Care',
+    'Gifts & Donations',
+    'Business',
+    'Others',
+  ];
+
+  final List<String> _incomeCategories = [
+    'Salary',
+    'Freelance',
+    'Business',
+    'Investment',
+    'Gift',
+    'Bonus',
+    'Interest',
+    'Refund',
+    'Others',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeFields();
+  }
+
+  void _initializeFields() {
+    _amountController = TextEditingController(
+      text: widget.transaction.convertedAmount.toString(),
+    );
+    _descriptionController = TextEditingController(
+      text: widget.transaction.description,
+    );
+    _notesController = TextEditingController(
+      text: widget.transaction.notes ?? '',
+    );
+    _forWhomController = TextEditingController(
+      text: widget.transaction.forWhom ?? '',
+    );
+
+    _selectedCategory = widget.transaction.category;
+    _selectedAccountId = widget.transaction.accountId;
+    _selectedDate = DateTime(
+      widget.transaction.timestamp.year,
+      widget.transaction.timestamp.month,
+      widget.transaction.timestamp.day,
+    );
+    _selectedTime = TimeOfDay(
+      hour: widget.transaction.timestamp.hour,
+      minute: widget.transaction.timestamp.minute,
+    );
+    _isExpense = widget.transaction.isDebit;
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _descriptionController.dispose();
+    _notesController.dispose();
+    _forWhomController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.9,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (context, scrollController) {
+        final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+        return ClipRRect(
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+          ),
+          child: Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: ListView(
+              controller: scrollController,
+              padding: EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 8,
+                bottom: bottomInset + 16,
+              ),
+              children: [
+                // Handle bar
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).dividerColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // Header
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Edit Transaction',
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+
+                // Form content
+                Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildAmountInput(),
+                      const SizedBox(height: 16),
+                      _buildDescriptionInput(),
+                      const SizedBox(height: 16),
+                      _buildCategorySelection(),
+                      const SizedBox(height: 16),
+                      _buildAccountSelection(),
+                      const SizedBox(height: 16),
+                      _buildDateTimeSelection(),
+                      const SizedBox(height: 16),
+                      _buildForWhomInput(),
+                      const SizedBox(height: 16),
+                      _buildNotesInput(),
+                      const SizedBox(height: 24),
+                      _buildUpdateButton(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAmountInput() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Amount',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+          child: TextFormField(
+            controller: _amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              prefixText: '\$ ',
+              hintText: '0.00',
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.all(16),
+              prefixStyle: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Please enter an amount';
+              }
+              if (double.tryParse(value) == null) {
+                return 'Please enter a valid number';
+              }
+              if (double.parse(value) <= 0) {
+                return 'Amount must be greater than 0';
+              }
+              return null;
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDescriptionInput() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Description',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+          child: TextFormField(
+            controller: _descriptionController,
+            decoration: const InputDecoration(
+              hintText: 'What was this for?',
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.all(16),
+            ),
+            textCapitalization: TextCapitalization.sentences,
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Please enter a description';
+              }
+              return null;
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategorySelection() {
+    final categories = _isExpense ? _expenseCategories : _incomeCategories;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Category',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: categories.contains(_selectedCategory)
+              ? _selectedCategory
+              : categories.first,
+          isExpanded: true,
+          decoration: InputDecoration(
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            filled: true,
+            fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+          ),
+          items: categories.map((category) {
+            return DropdownMenuItem(value: category, child: Text(category));
+          }).toList(),
+          onChanged: (value) {
+            setState(() {
+              _selectedCategory = value!;
+            });
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAccountSelection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Account',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        Consumer<AccountProvider>(
+          builder: (context, accountProvider, child) {
+            final accounts = accountProvider.accounts
+                .where((account) => account.isActive)
+                .toList();
+
+            return DropdownButtonFormField<String>(
+              value: _selectedAccountId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                filled: true,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+              ),
+              items: accounts.map((account) {
+                return DropdownMenuItem(
+                  value: account.id,
+                  child: Text(
+                    '${account.name} - ${AppUtils.formatCurrency(account.balance)}',
+                  ),
+                );
+              }).toList(),
+              onChanged: (value) {
+                setState(() {
+                  _selectedAccountId = value!;
+                });
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDateTimeSelection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Date & Time',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            // Date picker
+            Expanded(
+              child: InkWell(
+                onTap: _pickDate,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.calendar_today, size: 20),
+                      const SizedBox(width: 12),
+                      Text(AppUtils.formatDate(_selectedDate)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            // Time picker
+            Expanded(
+              child: InkWell(
+                onTap: _pickTime,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.access_time, size: 20),
+                      const SizedBox(width: 12),
+                      Text(_selectedTime.format(context)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildForWhomInput() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'For Whom (Optional)',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+          child: TextFormField(
+            controller: _forWhomController,
+            decoration: const InputDecoration(
+              hintText: 'Who was this for?',
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.all(16),
+            ),
+            textCapitalization: TextCapitalization.words,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNotesInput() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Notes (Optional)',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+          child: TextFormField(
+            controller: _notesController,
+            decoration: const InputDecoration(
+              hintText: 'Additional notes...',
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.all(16),
+            ),
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUpdateButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: FilledButton.icon(
+        onPressed: _isLoading ? null : _updateTransaction,
+        icon: _isLoading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.save),
+        label: Text(_isLoading ? 'Updating...' : 'Update Transaction'),
+      ),
+    );
+  }
+
+  Future<void> _pickDate() async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null && picked != _selectedDate) {
+      setState(() {
+        _selectedDate = picked;
+      });
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedTime,
+    );
+    if (picked != null && picked != _selectedTime) {
+      setState(() {
+        _selectedTime = picked;
+      });
+    }
+  }
+
+  Future<void> _updateTransaction() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final transactionProvider = Provider.of<TransactionProvider>(
+        context,
+        listen: false,
+      );
+
+      final DateTime combinedDateTime = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        _selectedTime.hour,
+        _selectedTime.minute,
+      );
+
+      final updatedTransaction = widget.transaction.copyWith(
+        description: _descriptionController.text.trim(),
+        amount: double.parse(_amountController.text),
+        convertedAmount: double.parse(_amountController.text),
+        category: _selectedCategory,
+        accountId: _selectedAccountId,
+        forWhom: _forWhomController.text.trim().isEmpty
+            ? null
+            : _forWhomController.text.trim(),
+        notes: _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
+        timestamp: combinedDateTime,
+        isDebit: _isExpense,
+      );
+
+      await transactionProvider.updateTransaction(updatedTransaction);
+
+      if (mounted) {
+        AppUtils.showSuccessSnackBar(
+          context,
+          'Transaction updated successfully!',
+        );
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        AppUtils.showErrorSnackBar(context, 'Failed to update transaction: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 }

@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../providers/account_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../models/account.dart';
+import '../models/transaction.dart';
 import '../utils/app_utils.dart';
+import '../widgets/add_expense_modal.dart';
 
 class AccountsScreen extends StatefulWidget {
   const AccountsScreen({super.key});
@@ -752,122 +754,430 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
 }
 
 // Account Details Screen
-class _AccountDetailsScreen extends StatelessWidget {
+class _AccountDetailsScreen extends StatefulWidget {
   final Account account;
 
   const _AccountDetailsScreen({required this.account});
 
   @override
+  State<_AccountDetailsScreen> createState() => _AccountDetailsScreenState();
+}
+
+class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
+  List<Transaction> _accountTransactions = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAccountTransactions();
+  }
+
+  Future<void> _loadAccountTransactions() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final transactionProvider = Provider.of<TransactionProvider>(
+        context,
+        listen: false,
+      );
+
+      await transactionProvider.loadTransactions(
+        accountId: widget.account.id,
+        limit: 50,
+      );
+
+      if (mounted) {
+        setState(() {
+          _accountTransactions = transactionProvider.transactions;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(account.name)),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Account Info Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: Color(account.color),
-                            borderRadius: BorderRadius.circular(12),
+      appBar: AppBar(
+        title: Text(widget.account.name),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            onPressed: () => _showEditAccountDialog(),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadAccountTransactions,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Account Info Card
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: Color(widget.account.color),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              _getAccountIcon(widget.account.type),
+                              color: Colors.white,
+                              size: 24,
+                            ),
                           ),
-                          child: Icon(
-                            _getAccountIcon(account.type),
-                            color: Colors.white,
-                            size: 24,
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.account.name,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.headlineSmall,
+                                ),
+                                Text(
+                                  _getAccountTypeString(widget.account.type),
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(),
+                      const SizedBox(height: 16),
+                      _buildInfoRow(
+                        'Current Balance',
+                        AppUtils.formatCurrency(widget.account.balance),
+                        isBalance: true,
+                      ),
+                      _buildInfoRow('Currency', widget.account.currencyCode),
+                      _buildInfoRow(
+                        'Status',
+                        widget.account.isActive ? 'Active' : 'Inactive',
+                      ),
+                      if (widget.account.isDebt)
+                        _buildInfoRow('Type', 'Debt Account'),
+                      _buildInfoRow(
+                        'Created',
+                        AppUtils.formatDate(widget.account.createdAt),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Balance Chart Card (placeholder for now)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Balance Over Time',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        height: 200,
+                        child: Center(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(
-                                account.name,
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.headlineSmall,
+                              Icon(
+                                Icons.show_chart,
+                                size: 48,
+                                color: Colors.grey,
                               ),
+                              const SizedBox(height: 8),
                               Text(
-                                _getAccountTypeString(account.type),
-                                style: Theme.of(context).textTheme.bodyMedium,
+                                'Balance chart coming soon',
+                                style: TextStyle(color: Colors.grey),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    const SizedBox(height: 16),
-                    _buildInfoRow(
-                      'Balance',
-                      AppUtils.formatCurrency(account.balance),
-                    ),
-                    _buildInfoRow('Currency', account.currencyCode),
-                    _buildInfoRow(
-                      'Status',
-                      account.isActive ? 'Active' : 'Inactive',
-                    ),
-                    if (account.isDebt) _buildInfoRow('Type', 'Debt Account'),
-                    _buildInfoRow(
-                      'Created',
-                      AppUtils.formatDate(account.createdAt),
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
 
-            // Recent Transactions (placeholder)
-            Text(
-              'Recent Transactions',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Expanded(
-              child: Center(
-                child: Text(
-                  'Transaction history will be shown here',
-                  style: TextStyle(color: Colors.grey),
+              const SizedBox(height: 16),
+
+              // Account Statistics Card
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Account Statistics',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildStatCard(
+                              'Total Transactions',
+                              _accountTransactions.length.toString(),
+                              Icons.receipt_long,
+                              Colors.blue,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _buildStatCard(
+                              'This Month',
+                              _getThisMonthTransactionCount().toString(),
+                              Icons.calendar_month,
+                              Colors.green,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+
+              const SizedBox(height: 16),
+
+              // Recent Transactions
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Recent Transactions',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          if (_accountTransactions.isNotEmpty)
+                            TextButton(
+                              onPressed: () => _viewAllTransactions(),
+                              child: const Text('View All'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (_isLoading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_accountTransactions.isEmpty)
+                        Container(
+                          height: 100,
+                          child: const Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.receipt_long,
+                                  size: 32,
+                                  color: Colors.grey,
+                                ),
+                                SizedBox(height: 8),
+                                Text(
+                                  'No transactions yet',
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: _accountTransactions.take(5).length,
+                          separatorBuilder: (context, index) => const Divider(),
+                          itemBuilder: (context, index) {
+                            final transaction = _accountTransactions[index];
+                            return ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: Theme.of(
+                                  context,
+                                ).colorScheme.primaryContainer,
+                                child: Icon(
+                                  AppUtils.getCategoryIcon(
+                                    transaction.category
+                                        .toLowerCase()
+                                        .replaceAll(' ', '_'),
+                                  ),
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimaryContainer,
+                                ),
+                              ),
+                              title: Text(transaction.description),
+                              subtitle: Text(
+                                '${transaction.category} • ${AppUtils.formatDateTime(transaction.timestamp)}',
+                              ),
+                              trailing: Text(
+                                '${transaction.isDebit ? '-' : '+'}${AppUtils.formatCurrency(transaction.convertedAmount)}',
+                                style: TextStyle(
+                                  color: AppUtils.getAmountColor(
+                                    transaction.convertedAmount,
+                                    transaction.isDebit,
+                                  ),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              contentPadding: EdgeInsets.zero,
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _addTransactionToAccount(),
+        icon: const Icon(Icons.add),
+        label: const Text('Add Transaction'),
       ),
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(String label, String value, {bool isBalance = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 80,
+            width: 120,
             child: Text(
               '$label:',
               style: const TextStyle(fontWeight: FontWeight.w500),
             ),
           ),
-          Expanded(child: Text(value)),
+          Expanded(
+            child: Text(
+              value,
+              style: isBalance
+                  ? TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppUtils.getAmountColor(
+                        widget.account.balance,
+                        false,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Widget _buildStatCard(
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 32),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  int _getThisMonthTransactionCount() {
+    final now = DateTime.now();
+    final thisMonth = DateTime(now.year, now.month, 1);
+    final nextMonth = DateTime(now.year, now.month + 1, 1);
+
+    return _accountTransactions.where((transaction) {
+      return transaction.timestamp.isAfter(thisMonth) &&
+          transaction.timestamp.isBefore(nextMonth);
+    }).length;
+  }
+
+  void _showEditAccountDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => _AddAccountDialog(account: widget.account),
+    ).then((_) {
+      // Refresh the screen after editing
+      setState(() {});
+    });
+  }
+
+  void _viewAllTransactions() {
+    // Navigate to transactions screen with this account filter
+    // For now, show a snackbar
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('View all transactions feature coming soon!'),
+      ),
+    );
+  }
+
+  void _addTransactionToAccount() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const AddExpenseModal(),
+    ).then((_) {
+      // Refresh transactions after adding
+      _loadAccountTransactions();
+    });
   }
 
   IconData _getAccountIcon(AccountType type) {

@@ -123,6 +123,87 @@ class TransactionProvider with ChangeNotifier {
     }
   }
 
+  Future<Map<String, double>> getCategoryBreakdown({
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    try {
+      final transactions = await _databaseService.getTransactions(
+        startDate:
+            startDate ?? DateTime.now().subtract(const Duration(days: 30)),
+        endDate: endDate ?? DateTime.now(),
+      );
+
+      final Map<String, double> categoryData = {};
+
+      for (final transaction in transactions) {
+        if (transaction.isDebit) {
+          // Only count expenses
+          categoryData[transaction.category] =
+              (categoryData[transaction.category] ?? 0.0) +
+              transaction.convertedAmount;
+        }
+      }
+
+      return categoryData;
+    } catch (e) {
+      _setError('Failed to load category breakdown: $e');
+      return {};
+    }
+  }
+
+  Future<Map<String, double>> getMonthlyTrends({int monthsBack = 6}) async {
+    try {
+      final Map<String, double> monthlyData = {};
+      final now = DateTime.now();
+
+      for (int i = 0; i < monthsBack; i++) {
+        final month = DateTime(now.year, now.month - i, 1);
+        final monthEnd = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
+
+        final transactions = await _databaseService.getTransactions(
+          startDate: month,
+          endDate: monthEnd,
+        );
+
+        double totalExpenses = 0.0;
+        for (final transaction in transactions) {
+          if (transaction.isDebit) {
+            totalExpenses += transaction.convertedAmount;
+          }
+        }
+
+        final monthName = _getMonthName(month.month);
+        monthlyData[monthName] = totalExpenses;
+      }
+
+      // Reverse to show oldest to newest
+      final sortedEntries = monthlyData.entries.toList().reversed.toList();
+      return Map.fromEntries(sortedEntries);
+    } catch (e) {
+      _setError('Failed to load monthly trends: $e');
+      return {};
+    }
+  }
+
+  String _getMonthName(int month) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return months[month - 1];
+  }
+
   void _setLoading(bool loading) {
     _isLoading = loading;
     notifyListeners();
