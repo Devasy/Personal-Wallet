@@ -109,10 +109,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               });
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadTransactions,
-          ),
         ],
       ),
       body: Consumer2<TransactionProvider, AccountProvider>(
@@ -210,74 +206,46 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
           return RefreshIndicator(
             onRefresh: () async => _loadTransactions(),
-            child: Column(
-              children: [
-                // Search bar (always visible when not in app bar)
-                if (!_isSearching)
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    child: TextField(
-                      controller: _searchController,
-                      decoration: InputDecoration(
-                        hintText: 'Search transactions...',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: () => _searchController.clear(),
-                              )
-                            : null,
-                        border: const OutlineInputBorder(),
-                        filled: true,
-                      ),
-                    ),
-                  ),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _filteredTransactions.length,
+              itemBuilder: (context, index) {
+                final transaction = _filteredTransactions[index];
+                final account = accountProvider.getAccountById(
+                  transaction.accountId,
+                );
 
-                // Transaction list
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _filteredTransactions.length,
-                    itemBuilder: (context, index) {
-                      final transaction = _filteredTransactions[index];
-                      final account = accountProvider.getAccountById(
-                        transaction.accountId,
-                      );
-
-                      return Dismissible(
-                        key: Key(transaction.id),
-                        background: _buildSwipeBackground(
-                          color: Colors.blue,
-                          icon: Icons.edit,
-                          alignment: Alignment.centerLeft,
-                        ),
-                        secondaryBackground: _buildSwipeBackground(
-                          color: Colors.red,
-                          icon: Icons.delete,
-                          alignment: Alignment.centerRight,
-                        ),
-                        confirmDismiss: (direction) async {
-                          if (direction == DismissDirection.startToEnd) {
-                            // Edit transaction
-                            _editTransaction(transaction);
-                            return false; // Don't dismiss
-                          } else {
-                            // Delete transaction
-                            return await _showDeleteConfirmation(transaction);
-                          }
-                        },
-                        child: TransactionListItem(
-                          transaction: transaction,
-                          account: account,
-                          onTap: () => _showTransactionDetails(transaction),
-                          onEdit: () => _editTransaction(transaction),
-                          onDelete: () => _deleteTransaction(transaction),
-                        ),
-                      );
-                    },
+                return Dismissible(
+                  key: Key(transaction.id),
+                  background: _buildSwipeBackground(
+                    color: Colors.blue,
+                    icon: Icons.edit,
+                    alignment: Alignment.centerLeft,
                   ),
-                ),
-              ],
+                  secondaryBackground: _buildSwipeBackground(
+                    color: Colors.red,
+                    icon: Icons.delete,
+                    alignment: Alignment.centerRight,
+                  ),
+                  confirmDismiss: (direction) async {
+                    if (direction == DismissDirection.startToEnd) {
+                      // Edit transaction
+                      _editTransaction(transaction);
+                      return false; // Don't dismiss
+                    } else {
+                      // Delete transaction
+                      return await _showDeleteConfirmation(transaction);
+                    }
+                  },
+                  child: TransactionListItem(
+                    transaction: transaction,
+                    account: account,
+                    onTap: () => _showTransactionDetails(transaction),
+                    onEdit: () => _editTransaction(transaction),
+                    onDelete: () => _deleteTransaction(transaction),
+                  ),
+                );
+              },
             ),
           );
         },
