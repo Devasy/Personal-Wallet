@@ -337,7 +337,7 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          value: categories.contains(_selectedCategory)
+          initialValue: categories.contains(_selectedCategory)
               ? _selectedCategory
               : categories.first,
           decoration: InputDecoration(
@@ -406,42 +406,37 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
             }
 
             return DropdownButtonFormField<String>(
-              value: _selectedAccountId,
+              initialValue: _selectedAccountId,
+              isExpanded: true,
+              dropdownColor: Theme.of(context).colorScheme.surface,
               decoration: InputDecoration(
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
                 filled: true,
-                fillColor: Colors.grey[50],
+                fillColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest,
               ),
               items: accounts.map((account) {
                 return DropdownMenuItem(
                   value: account.id,
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 20,
-                        height: 20,
+                        width: 16,
+                        height: 16,
                         decoration: BoxDecoration(
                           color: Color(account.color),
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(account.name),
-                          Text(
-                            AppUtils.formatCurrency(account.balance),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                        ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${account.name} - ${AppUtils.formatCurrency(account.balance)}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
