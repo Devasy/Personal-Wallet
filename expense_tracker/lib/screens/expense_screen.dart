@@ -6,6 +6,7 @@ import '../models/transaction.dart';
 import '../utils/app_utils.dart';
 import '../widgets/transaction_list_item.dart';
 import '../widgets/add_expense_modal.dart';
+import '../widgets/csv_import_widget.dart';
 
 class ExpenseScreen extends StatefulWidget {
   const ExpenseScreen({super.key});
@@ -109,6 +110,54 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               });
             },
           ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) {
+              switch (value) {
+                case 'import':
+                  _showImportDialog();
+                  break;
+                case 'export':
+                  _showExportDialog();
+                  break;
+                case 'sample_data':
+                  _loadSampleData();
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'import',
+                child: Row(
+                  children: [
+                    Icon(Icons.file_upload),
+                    SizedBox(width: 8),
+                    Text('Import CSV'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'export',
+                child: Row(
+                  children: [
+                    Icon(Icons.file_download),
+                    SizedBox(width: 8),
+                    Text('Export CSV'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'sample_data',
+                child: Row(
+                  children: [
+                    Icon(Icons.data_usage),
+                    SizedBox(width: 8),
+                    Text('Load Sample Data'),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
       ),
       body: Consumer2<TransactionProvider, AccountProvider>(
@@ -194,6 +243,12 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     label: const Text('Add Transaction'),
                   ),
                   const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _showImportDialog,
+                    icon: const Icon(Icons.file_upload),
+                    label: const Text('Import CSV'),
+                  ),
+                  const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: _loadSampleData,
                     icon: const Icon(Icons.data_usage),
@@ -381,6 +436,35 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
     // Refresh the transactions list after adding
     _loadTransactions();
+  }
+
+  void _showImportDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const CSVImportWidget(),
+    ).then((_) {
+      // Refresh transactions after import
+      _loadTransactions();
+    });
+  }
+
+  void _showExportDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Export CSV'),
+        content: const Text(
+          'CSV export functionality will be available in a future update.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 }
 

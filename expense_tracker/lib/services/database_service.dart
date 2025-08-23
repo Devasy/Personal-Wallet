@@ -254,6 +254,39 @@ class DatabaseService {
     await _insertSampleTransactionsIfEmpty(db);
   }
 
+  // Remove demo/sample data if it exists to avoid mixing with imported data
+  Future<void> clearSampleDataIfPresent() async {
+    final db = await database;
+    // check for the special default account used for demo
+    final existing = await db.query(
+      'accounts',
+      where: 'id = ?',
+      whereArgs: ['default_account'],
+      limit: 1,
+    );
+    if (existing.isEmpty) return;
+
+    // delete its transactions first
+    await db.delete(
+      'transactions',
+      where: 'account_id = ?',
+      whereArgs: ['default_account'],
+    );
+    // then delete the account
+    await db.delete(
+      'accounts',
+      where: 'id = ?',
+      whereArgs: ['default_account'],
+    );
+
+    // Recompute balances for all remaining accounts
+    final accounts = await db.query('accounts');
+    for (final a in accounts) {
+      final id = a['id'] as String;
+      await _updateAccountBalance(id);
+    }
+  }
+
   Future<Transaction?> getTransaction(String id) async {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.query(

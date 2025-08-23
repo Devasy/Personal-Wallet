@@ -98,6 +98,52 @@ class AccountProvider with ChangeNotifier {
     }
   }
 
+  // Insert an Account exactly as provided (used for CSV imports to keep IDs stable)
+  Future<void> addAccountExact(Account account) async {
+    _setLoading(true);
+    _setError(null);
+
+    try {
+      // If an account with the same name (case-insensitive) already exists, prefer updating that
+      final existing = _accounts.firstWhere(
+        (a) => a.name.toLowerCase().trim() == account.name.toLowerCase().trim(),
+        orElse: () => account,
+      );
+
+      if (identical(existing, account)) {
+        await _databaseService.insertAccount(account);
+      } else {
+        // Keep existing ID to avoid duplicates, but update fields from import
+        final updated = existing.copyWith(
+          name: account.name,
+          type: account.type,
+          balance: existing.balance, // balance will be recalculated by txns
+          currencyCode: account.currencyCode,
+          color: account.color,
+          isActive: true,
+          isDebt: account.isDebt,
+        );
+        await _databaseService.updateAccount(updated);
+      }
+
+      await loadAccounts();
+    } catch (e) {
+      _setError('Failed to add imported account: $e');
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Account? getAccountByNameIgnoreCase(String name) {
+    try {
+      return _accounts.firstWhere(
+        (a) => a.name.toLowerCase().trim() == name.toLowerCase().trim(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Account? getAccountById(String id) {
     try {
       return _accounts.firstWhere((account) => account.id == id);
