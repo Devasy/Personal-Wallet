@@ -76,7 +76,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           _monthlyTrends = monthlyData;
           _isLoading = false;
         });
-        _animationController.forward();
+        if (!_animationController.isCompleted && mounted) {
+          _animationController.forward();
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -235,7 +237,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 return Transform.translate(
                   offset: Offset(0, 50 * (1 - _animation.value)),
                   child: Opacity(
-                    opacity: _animation.value,
+                    opacity: _animation.value.clamp(0.0, 1.0),
                     child: Card(
                       elevation: 4,
                       child: Padding(
@@ -311,12 +313,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                   label: Text(_getPeriodDisplayName(period)),
                   selected: isSelected,
                   onSelected: (selected) {
-                    if (selected) {
+                    if (selected && mounted) {
                       setState(() {
                         _selectedPeriod = period;
                       });
-                      _animationController.reset();
-                      _loadAnalyticsData();
+                      if (!_animationController.isAnimating) {
+                        _animationController.reset();
+                      }
+                      _loadAnalyticsData().then((_) {
+                        if (mounted && !_animationController.isCompleted) {
+                          _animationController.forward();
+                        }
+                      });
                     }
                   },
                   selectedColor: Theme.of(context).colorScheme.primaryContainer,
@@ -427,7 +435,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 return Transform.translate(
                   offset: Offset(0, 50 * (1 - _animation.value)),
                   child: Opacity(
-                    opacity: _animation.value,
+                    opacity: _animation.value.clamp(0.0, 1.0),
                     child: Card(
                       elevation: 4,
                       child: Padding(
@@ -669,7 +677,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           child: Transform.translate(
             offset: Offset(50 * (1 - _animation.value), 0),
             child: Opacity(
-              opacity: _animation.value,
+              opacity: _animation.value.clamp(0.0, 1.0),
               child: Row(
                 children: [
                   Container(
@@ -778,7 +786,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
           child: Transform.translate(
             offset: Offset(50 * (1 - _animation.value), 0),
             child: Opacity(
-              opacity: _animation.value,
+              opacity: _animation.value.clamp(0.0, 1.0),
               child: Row(
                 children: [
                   Container(
