@@ -581,7 +581,35 @@ class _CSVImportWidgetState extends State<CSVImportWidget> {
         );
       }
 
-      // 3) Refresh providers so Home and Analytics reflect the latest
+      // 4) Set account balances from CSV if Personal Wallet Format and we have CSV text
+      if (_selectedFormat == 'Personal Wallet Format') {
+        String csvContent = '';
+        if (_useTextInput) {
+          csvContent = _csvTextController.text;
+        } else if (_selectedFilePath != null) {
+          final file = File(_selectedFilePath!);
+          csvContent = await file.readAsString();
+        }
+
+        if (csvContent.isNotEmpty) {
+          final accountBalances =
+              CSVImportService.extractAccountBalancesFromCSV(csvContent);
+
+          for (final entry in accountBalances.entries) {
+            final accountName = entry.key;
+            final balance = entry.value;
+
+            try {
+              await db.setAccountBalanceByName(accountName, balance);
+              print('Set balance for $accountName to $balance');
+            } catch (e) {
+              print('Error setting balance for $accountName: $e');
+            }
+          }
+        }
+      }
+
+      // 5) Refresh providers so Home and Analytics reflect the latest
       await Future.wait([
         accountProvider.loadAccounts(),
         transactionProvider.loadTransactions(),

@@ -434,6 +434,31 @@ class DatabaseService {
     );
   }
 
+  // Set account balance directly (for CSV imports with explicit balance data)
+  Future<void> setAccountBalance(String accountId, double balance) async {
+    final db = await database;
+    await db.update(
+      'accounts',
+      {'balance': balance},
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+  }
+
+  // Set account balance by name
+  Future<void> setAccountBalanceByName(
+    String accountName,
+    double balance,
+  ) async {
+    final db = await database;
+    await db.update(
+      'accounts',
+      {'balance': balance},
+      where: 'LOWER(TRIM(name)) = ?',
+      whereArgs: [accountName.toLowerCase().trim()],
+    );
+  }
+
   // Net worth calculation
   Future<double> getNetWorth() async {
     final db = await database;

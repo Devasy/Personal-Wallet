@@ -57,6 +57,126 @@ class CSVImportService {
     }
   }
 
+  /// Extract account balances from Personal Wallet CSV format
+  static Map<String, double> extractAccountBalancesFromCSV(String csvContent) {
+    final Map<String, double> accountBalances = {};
+
+    // Normalize line endings
+    var normalizedContent = csvContent
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n');
+    normalizedContent = normalizedContent.replaceAll(
+      RegExp('[\u000B\u000C\u0085\u2028\u2029]'),
+      '\n',
+    );
+
+    // Parse CSV content
+    final List<List<dynamic>> csvData = const CsvToListConverter(
+      eol: '\n',
+    ).convert(normalizedContent);
+
+    if (csvData.isEmpty) return accountBalances;
+
+    // Get headers
+    final headers = csvData[0].map((e) {
+      String header = e.toString();
+      header = header.replaceAll('\ufeff', '').trim().toLowerCase();
+      header = header.replaceAll(RegExp(r"\s+"), '_');
+      return header;
+    }).toList();
+
+    // Find account header
+    String? accountHeaderKey;
+    for (final candidate in const [
+      'account',
+      'account_name',
+      'acct',
+      'accountnumber',
+      'account_no',
+      'acc_name',
+    ]) {
+      if (headers.contains(candidate)) {
+        accountHeaderKey = candidate;
+        break;
+      }
+    }
+    accountHeaderKey ??= 'account';
+
+    // Check if balance column exists
+    if (!headers.contains('balance')) {
+      return accountBalances;
+    }
+
+    // Helper to safely get a cell by header key
+    String _cell(List<dynamic> row, String key) {
+      final idx = headers.indexOf(key);
+      if (idx < 0 || idx >= row.length) return '';
+      final val = row[idx];
+      return val == null ? '' : val.toString().replaceAll('\ufeff', '').trim();
+    }
+
+    // Extract the latest balance for each account
+    final Map<String, Map<String, dynamic>> latestByAccount = {};
+
+    for (int i = 1; i < csvData.length; i++) {
+      final row = csvData[i];
+      if (row.isEmpty || row.length < 6) continue;
+
+      final accountName = _cell(row, accountHeaderKey);
+      final balanceStr = _cell(row, 'balance');
+      final dateStr = _cell(row, 'date');
+
+      if (accountName.isEmpty || balanceStr.isEmpty) continue;
+
+      // Parse date
+      DateTime? transactionDate;
+      try {
+        transactionDate = DateTime.parse(dateStr);
+      } catch (_) {
+        // Try common alternatives: dd-MM-yyyy, dd/MM/yyyy, yyyy/MM/dd
+        final m1 = RegExp(
+          r'^(\d{2})[-/](\d{2})[-/](\d{4})$',
+        ).firstMatch(dateStr);
+        if (m1 != null) {
+          final d = int.parse(m1.group(1)!);
+          final m = int.parse(m1.group(2)!);
+          final y = int.parse(m1.group(3)!);
+          transactionDate = DateTime(y, m, d);
+        }
+      }
+
+      if (transactionDate == null) continue;
+
+      // Parse balance
+      double balance;
+      try {
+        final cleanBalance = balanceStr
+            .replaceAll(RegExp(r'[^0-9\.-]'), '')
+            .replaceAll(',', '');
+        balance = double.parse(cleanBalance);
+      } catch (_) {
+        continue;
+      }
+
+      // Keep track of the latest transaction for each account
+      final existing = latestByAccount[accountName.toLowerCase().trim()];
+      if (existing == null || (transactionDate.isAfter(existing['date']))) {
+        latestByAccount[accountName.toLowerCase().trim()] = {
+          'balance': balance,
+          'date': transactionDate,
+          'accountName': accountName,
+        };
+      }
+    }
+
+    // Extract final balances
+    for (final entry in latestByAccount.values) {
+      accountBalances[entry['accountName']] = entry['balance'];
+    }
+
+    return accountBalances;
+  }
+
   /// Parse Personal Wallet CSV format
   static List<Transaction> _parsePersonalWalletFormat(
     List<List<dynamic>> csvData,
