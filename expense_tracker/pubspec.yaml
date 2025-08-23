@@ -1,7 +1,9 @@
-name: expense_tracker
-description: "A new Flutter project."
+name: personal_wallet
+description: "Personal expense tracker and wallet management app"
 publish_to: 'none'
-version: 0.1.0
+version: 1.0.0+1
+author: patel.devasy.23@gmail.com
+homepage: https://github.com/Devasy23/Personal-Wallet
 
 environment:
   sdk: ^3.9.0
@@ -38,6 +40,17 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
+  
+  assets:
+    - assets/images/
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/images/app_icon.png"
+  min_sdk_android: 21
+  remove_alpha_ios: true

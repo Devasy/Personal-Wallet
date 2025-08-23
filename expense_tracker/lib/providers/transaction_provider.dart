@@ -152,6 +152,35 @@ class TransactionProvider with ChangeNotifier {
     }
   }
 
+  Future<Map<String, double>> getForWhomBreakdown({
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    try {
+      final transactions = await _databaseService.getTransactions(
+        startDate:
+            startDate ?? DateTime.now().subtract(const Duration(days: 30)),
+        endDate: endDate ?? DateTime.now(),
+      );
+
+      final Map<String, double> forWhomData = {};
+
+      for (final transaction in transactions) {
+        if (transaction.isDebit) {
+          // Only count expenses
+          final forWhom = transaction.forWhom ?? 'Unknown';
+          forWhomData[forWhom] =
+              (forWhomData[forWhom] ?? 0.0) + transaction.convertedAmount;
+        }
+      }
+
+      return forWhomData;
+    } catch (e) {
+      _setError('Failed to load for whom breakdown: $e');
+      return {};
+    }
+  }
+
   Future<Map<String, double>> getMonthlyTrends({int monthsBack = 6}) async {
     try {
       final Map<String, double> monthlyData = {};

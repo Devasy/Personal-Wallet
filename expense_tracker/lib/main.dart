@@ -8,11 +8,11 @@ import 'screens/accounts_screen.dart';
 import 'screens/analytics_screen.dart';
 
 void main() {
-  runApp(const ExpenseTrackerApp());
+  runApp(const PersonalWalletApp());
 }
 
-class ExpenseTrackerApp extends StatelessWidget {
-  const ExpenseTrackerApp({super.key});
+class PersonalWalletApp extends StatelessWidget {
+  const PersonalWalletApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -22,12 +22,12 @@ class ExpenseTrackerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AccountProvider()),
       ],
       child: MaterialApp(
-        title: 'Expense Tracker',
+        title: 'Personal Wallet',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
+            seedColor: const Color(0xFF2E7D32), // Green for money/wallet theme
             brightness: Brightness.light,
           ),
           cardTheme: const CardThemeData(
@@ -42,7 +42,7 @@ class ExpenseTrackerApp extends StatelessWidget {
         darkTheme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
+            seedColor: const Color(0xFF2E7D32), // Green for money/wallet theme
             brightness: Brightness.dark,
           ),
           cardTheme: const CardThemeData(
