@@ -12,6 +12,9 @@ class TransactionProvider with ChangeNotifier {
   bool _isLoading = false;
   String? _error;
 
+  // Callback to notify account provider when balance needs update
+  Function()? onBalanceChanged;
+
   List<Transaction> get transactions => _transactions;
   List<Transaction> get recentTransactions => _recentTransactions;
   bool get isLoading => _isLoading;
@@ -79,6 +82,9 @@ class TransactionProvider with ChangeNotifier {
 
       await _databaseService.insertTransaction(transaction);
       await loadTransactions(); // Reload to get updated list
+
+      // Notify account provider to refresh balances
+      onBalanceChanged?.call();
     } catch (e) {
       _setError('Failed to add transaction: $e');
     } finally {
@@ -93,6 +99,9 @@ class TransactionProvider with ChangeNotifier {
     try {
       await _databaseService.updateTransaction(transaction);
       await loadTransactions(); // Reload to get updated list
+
+      // Notify account provider to refresh balances
+      onBalanceChanged?.call();
     } catch (e) {
       _setError('Failed to update transaction: $e');
     } finally {
@@ -107,6 +116,9 @@ class TransactionProvider with ChangeNotifier {
     try {
       await _databaseService.deleteTransaction(id);
       await loadTransactions(); // Reload to get updated list
+
+      // Notify account provider to refresh balances
+      onBalanceChanged?.call();
     } catch (e) {
       _setError('Failed to delete transaction: $e');
     } finally {

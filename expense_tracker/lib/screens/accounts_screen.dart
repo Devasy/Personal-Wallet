@@ -35,7 +35,30 @@ class _AccountsScreenState extends State<AccountsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Accounts')),
+      appBar: AppBar(
+        title: const Text('Accounts'),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'cleanup') {
+                _showCleanupDialog();
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'cleanup',
+                child: Row(
+                  children: [
+                    Icon(Icons.cleaning_services),
+                    SizedBox(width: 8),
+                    Text('Cleanup Database'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: Consumer2<AccountProvider, TransactionProvider>(
         builder: (context, accountProvider, transactionProvider, child) {
           if (accountProvider.isLoading) {
@@ -359,6 +382,65 @@ class _AccountsScreenState extends State<AccountsScreen> {
         return 'Investment';
       case AccountType.debt:
         return 'Debt Account';
+    }
+  }
+
+  void _showCleanupDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Cleanup Database'),
+          content: const Text(
+            'This will remove duplicate accounts and transactions. This action cannot be undone. Do you want to continue?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.of(context).pop();
+                await _performCleanup();
+              },
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Cleanup'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _performCleanup() async {
+    final accountProvider = Provider.of<AccountProvider>(
+      context,
+      listen: false,
+    );
+
+    try {
+      await accountProvider.removeDuplicateAccounts();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Database cleanup completed successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Cleanup failed: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
@@ -1178,6 +1260,75 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
       // Refresh transactions after adding
       _loadAccountTransactions();
     });
+  }
+
+  void _showCleanupDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cleanup Database'),
+        content: const Text(
+          'This will remove duplicate accounts and recalculate all balances. '
+          'This action may help fix balance calculation issues. '
+          'Do you want to continue?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.of(context).pop();
+              await _performCleanup();
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.blue),
+            child: const Text('Cleanup'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _performCleanup() async {
+    try {
+      final accountProvider = Provider.of<AccountProvider>(
+        context,
+        listen: false,
+      );
+
+      // Show loading indicator
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: 16),
+              Text('Cleaning up database...'),
+            ],
+          ),
+        ),
+      );
+
+      await accountProvider.cleanupDatabase();
+
+      // Close loading dialog
+      if (mounted) Navigator.of(context).pop();
+
+      // Show success message
+      AppUtils.showSuccessSnackBar(
+        context,
+        'Database cleanup completed successfully!',
+      );
+    } catch (e) {
+      // Close loading dialog
+      if (mounted) Navigator.of(context).pop();
+
+      // Show error message
+      AppUtils.showErrorSnackBar(context, 'Failed to cleanup database: $e');
+    }
   }
 
   IconData _getAccountIcon(AccountType type) {

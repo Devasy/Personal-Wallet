@@ -75,6 +75,8 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
             ).contains(_searchQuery);
       }).toList();
     }
+
+    // Don't call setState here to avoid conflicts with Dismissible
   }
 
   Future<void> _loadSampleData() async {
@@ -185,11 +187,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           }
 
           // Update filtered transactions when provider data changes
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              _filterTransactions();
-            }
-          });
+          _filterTransactions();
 
           if (_filteredTransactions.isEmpty && _searchQuery.isNotEmpty) {
             return Center(
@@ -271,7 +269,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 );
 
                 return Dismissible(
-                  key: Key(transaction.id),
+                  key: ValueKey(
+                    '${transaction.id}_${transaction.timestamp.millisecondsSinceEpoch}',
+                  ),
                   background: _buildSwipeBackground(
                     color: Colors.blue,
                     icon: Icons.edit,
@@ -289,7 +289,33 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                       return false; // Don't dismiss
                     } else {
                       // Delete transaction
-                      return await _showDeleteConfirmation(transaction);
+                      final shouldDelete = await _showDeleteConfirmation(
+                        transaction,
+                      );
+                      if (shouldDelete) {
+                        // Perform deletion without triggering immediate rebuild
+                        final transactionProvider =
+                            Provider.of<TransactionProvider>(
+                              context,
+                              listen: false,
+                            );
+                        try {
+                          await transactionProvider.deleteTransaction(
+                            transaction.id,
+                          );
+                          AppUtils.showSuccessSnackBar(
+                            context,
+                            'Transaction deleted successfully',
+                          );
+                        } catch (e) {
+                          AppUtils.showErrorSnackBar(
+                            context,
+                            'Failed to delete transaction: $e',
+                          );
+                          return false; // Don't dismiss if deletion failed
+                        }
+                      }
+                      return shouldDelete; // Only dismiss if actually deleted
                     }
                   },
                   child: TransactionListItem(
@@ -413,16 +439,21 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   Future<void> _deleteTransaction(Transaction transaction) async {
-    try {
+    final shouldDelete = await _showDeleteConfirmation(transaction);
+    if (shouldDelete) {
       final transactionProvider = Provider.of<TransactionProvider>(
         context,
         listen: false,
       );
-      await transactionProvider.deleteTransaction(transaction.id);
-      AppUtils.showSuccessSnackBar(context, 'Transaction deleted successfully');
-      _filterTransactions(); // Refresh the filtered list
-    } catch (e) {
-      AppUtils.showErrorSnackBar(context, 'Failed to delete transaction: $e');
+      try {
+        await transactionProvider.deleteTransaction(transaction.id);
+        AppUtils.showSuccessSnackBar(
+          context,
+          'Transaction deleted successfully',
+        );
+      } catch (e) {
+        AppUtils.showErrorSnackBar(context, 'Failed to delete transaction: $e');
+      }
     }
   }
 

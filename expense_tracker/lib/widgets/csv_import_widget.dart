@@ -597,17 +597,22 @@ class _CSVImportWidgetState extends State<CSVImportWidget> {
 
           for (final entry in accountBalances.entries) {
             final accountName = entry.key;
-            final balance = entry.value;
+            final csvBalance = entry.value;
 
             try {
-              await db.setAccountBalanceByName(accountName, balance);
-              print('Set balance for $accountName to $balance');
+              await db.setAccountBalanceFromCSV(accountName, csvBalance);
+              print(
+                'Set balance for $accountName to $csvBalance (calculated initial balance from difference)',
+              );
             } catch (e) {
               print('Error setting balance for $accountName: $e');
             }
           }
         }
       }
+
+      // 4.5) Clean up any duplicate accounts created during import
+      await accountProvider.removeDuplicateAccounts();
 
       // 5) Refresh providers so Home and Analytics reflect the latest
       await Future.wait([

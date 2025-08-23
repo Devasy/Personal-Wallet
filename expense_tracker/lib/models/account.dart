@@ -3,6 +3,7 @@ class Account {
   final String name;
   final AccountType type;
   final double balance;
+  final double initialBalance;
   final String currencyCode;
   final int color;
   final DateTime createdAt;
@@ -14,6 +15,7 @@ class Account {
     required this.name,
     required this.type,
     required this.balance,
+    this.initialBalance = 0.0,
     required this.currencyCode,
     required this.color,
     required this.createdAt,
@@ -26,6 +28,7 @@ class Account {
     String? name,
     AccountType? type,
     double? balance,
+    double? initialBalance,
     String? currencyCode,
     int? color,
     DateTime? createdAt,
@@ -37,6 +40,7 @@ class Account {
       name: name ?? this.name,
       type: type ?? this.type,
       balance: balance ?? this.balance,
+      initialBalance: initialBalance ?? this.initialBalance,
       currencyCode: currencyCode ?? this.currencyCode,
       color: color ?? this.color,
       createdAt: createdAt ?? this.createdAt,
@@ -51,6 +55,7 @@ class Account {
       'name': name,
       'type': type.name,
       'balance': balance,
+      'initial_balance': initialBalance,
       'currency_code': currencyCode,
       'color': color,
       'created_at': createdAt.millisecondsSinceEpoch,
@@ -65,6 +70,7 @@ class Account {
       name: map['name'],
       type: AccountType.values.firstWhere((e) => e.name == map['type']),
       balance: map['balance'].toDouble(),
+      initialBalance: (map['initial_balance'] as num?)?.toDouble() ?? 0.0,
       currencyCode: map['currency_code'],
       color: map['color'],
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at']),

@@ -55,6 +55,7 @@ class AccountProvider with ChangeNotifier {
         name: name,
         type: type,
         balance: initialBalance,
+        initialBalance: initialBalance,
         currencyCode: currencyCode,
         color: color,
         createdAt: DateTime.now(),
@@ -105,30 +106,59 @@ class AccountProvider with ChangeNotifier {
 
     try {
       // If an account with the same name (case-insensitive) already exists, prefer updating that
-      final existing = _accounts.firstWhere(
+      final existingIndex = _accounts.indexWhere(
         (a) => a.name.toLowerCase().trim() == account.name.toLowerCase().trim(),
-        orElse: () => account,
       );
 
-      if (identical(existing, account)) {
-        await _databaseService.insertAccount(account);
-      } else {
-        // Keep existing ID to avoid duplicates, but update fields from import
+      if (existingIndex != -1) {
+        // Account exists, update it
+        final existing = _accounts[existingIndex];
         final updated = existing.copyWith(
           name: account.name,
           type: account.type,
-          balance: existing.balance, // balance will be recalculated by txns
+          // Don't update balance here - it will be set by CSV import later
           currencyCode: account.currencyCode,
           color: account.color,
           isActive: true,
           isDebt: account.isDebt,
         );
         await _databaseService.updateAccount(updated);
+      } else {
+        // Account doesn't exist, create new one
+        await _databaseService.insertAccount(account);
       }
 
       await loadAccounts();
     } catch (e) {
       _setError('Failed to add imported account: $e');
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<void> cleanupDatabase() async {
+    _setLoading(true);
+    _setError(null);
+
+    try {
+      await _databaseService.cleanupDatabase();
+      await loadAccounts();
+    } catch (e) {
+      _setError('Failed to cleanup database: $e');
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<void> removeDuplicateAccounts() async {
+    _setLoading(true);
+    _setError(null);
+
+    try {
+      await _databaseService.removeDuplicateAccounts();
+      await loadAccounts();
+    } catch (e) {
+      _setError('Failed to remove duplicate accounts: $e');
     } finally {
       _setLoading(false);
     }
