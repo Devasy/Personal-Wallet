@@ -9,7 +9,10 @@ import '../widgets/add_expense_modal.dart';
 import '../widgets/csv_import_widget.dart';
 
 class ExpenseScreen extends StatefulWidget {
-  const ExpenseScreen({super.key});
+  final String? accountId;
+  final String? accountName;
+
+  const ExpenseScreen({super.key, this.accountId, this.accountName});
 
   @override
   State<ExpenseScreen> createState() => _ExpenseScreenState();
@@ -62,10 +65,17 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
     final allTransactions = transactionProvider.transactions;
 
+    // First filter by account if specified
+    final accountFilteredTransactions = widget.accountId != null
+        ? allTransactions
+              .where((transaction) => transaction.accountId == widget.accountId)
+              .toList()
+        : allTransactions;
+
     if (_searchQuery.isEmpty) {
-      _filteredTransactions = allTransactions;
+      _filteredTransactions = accountFilteredTransactions;
     } else {
-      _filteredTransactions = allTransactions.where((transaction) {
+      _filteredTransactions = accountFilteredTransactions.where((transaction) {
         return transaction.description.toLowerCase().contains(_searchQuery) ||
             transaction.category.toLowerCase().contains(_searchQuery) ||
             (transaction.forWhom != null &&
@@ -95,7 +105,13 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: _isSearching ? _buildSearchField() : const Text('Transactions'),
+        title: _isSearching
+            ? _buildSearchField()
+            : Text(
+                widget.accountName != null
+                    ? '${widget.accountName} Transactions'
+                    : 'Transactions',
+              ),
         actions: [
           IconButton(
             icon: Icon(_isSearching ? Icons.close : Icons.search),

@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../providers/account_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../utils/app_utils.dart';
+import '../widgets/csv_export_widget.dart';
 
 enum TimePeriod { oneMonth, sixMonths, ytd, max }
 
@@ -123,6 +124,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Analytics'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.download),
+            tooltip: 'Export Analytics Data',
+            onPressed: () => _showExportDialog(),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController!,
           isScrollable: true,
@@ -916,5 +924,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
 
     final index = category.hashCode % colors.length;
     return colors[index.abs()];
+  }
+
+  void _showExportDialog() {
+    showDialog(context: context, builder: (context) => const CSVExportWidget());
   }
 }
