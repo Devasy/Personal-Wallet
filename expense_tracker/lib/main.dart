@@ -9,6 +9,7 @@ import 'screens/accounts_screen.dart';
 import 'screens/analytics_screen.dart';
 import 'screens/sms_settings_screen.dart';
 import 'screens/sms_review_screen.dart';
+import 'services/sms_service.dart';
 
 void main() {
   runApp(const PersonalWalletApp());
@@ -145,6 +146,60 @@ class _MainScreenState extends State<MainScreen> {
 
     await accountProvider.loadAccounts();
     await transactionProvider.loadTransactions();
+
+    // Auto-process SMS messages if enabled
+    await _processAutoSmsTransactions(transactionProvider);
+  }
+
+  Future<void> _processAutoSmsTransactions(
+    TransactionProvider transactionProvider,
+  ) async {
+    try {
+      final accountProvider = Provider.of<AccountProvider>(
+        context,
+        listen: false,
+      );
+
+      // Get the first available account as default
+      if (accountProvider.accounts.isEmpty) {
+        return; // No accounts available, can't create transactions
+      }
+
+      final defaultAccount = accountProvider.accounts.first;
+      final smsService = SmsService();
+      final createdCount = await smsService.processNewSmsAndAutoCreate((
+        transaction,
+      ) async {
+        // Use the default account ID for SMS transactions
+        await transactionProvider.addTransaction(
+          accountId: defaultAccount.id,
+          description: transaction.description,
+          amount: transaction.amount,
+          category: transaction.category,
+          forWhom: transaction.forWhom,
+          isDebit: transaction.isDebit,
+          notes: transaction.notes,
+          timestamp: transaction.timestamp,
+        );
+      });
+
+      if (createdCount > 0) {
+        // Refresh transactions to show the new ones
+        await transactionProvider.loadTransactions();
+
+        // Show a subtle notification (optional)
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Added $createdCount transactions from SMS'),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      // Silently fail to avoid disrupting app startup
+    }
   }
 
   @override

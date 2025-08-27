@@ -41,11 +41,8 @@ class SmsService {
 
   /// Process new SMS messages and extract transactions
   Future<List<ParsedTransaction>> processNewSmsMessages() async {
-    print('SMS_DEBUG: ========== STARTING SMS PROCESSING ==========');
-
     final isReady = await _isServiceReady();
     if (!isReady) {
-      print('SMS_DEBUG: Service not ready, returning empty list');
       return [];
     }
 
@@ -54,48 +51,70 @@ class SmsService {
       final lastProcessed = await _settingsService.getLastSmsProcessedTime();
       final now = DateTime.now();
 
-      print('SMS_DEBUG: Last processed time: $lastProcessed');
-      print('SMS_DEBUG: Current time: $now');
-
       // Read new SMS messages
       final messages = await _readNewMessages(lastProcessed);
-      print('SMS_DEBUG: Found ${messages.length} bank SMS messages');
 
       // Parse transactions from SMS
       final parsedTransactions = _parserService.parseSmsMessages(messages);
-      print(
-        'SMS_DEBUG: Parsed ${parsedTransactions.length} transactions from SMS',
-      );
-
-      // Log each parsed transaction
-      for (int i = 0; i < parsedTransactions.length; i++) {
-        final tx = parsedTransactions[i];
-        print('SMS_DEBUG: Transaction #${i + 1}:');
-        print('SMS_DEBUG:   Bank: ${tx.bankType}');
-        print('SMS_DEBUG:   Type: ${tx.transactionType}');
-        print('SMS_DEBUG:   Amount: ${tx.amount} ${tx.currency}');
-        print('SMS_DEBUG:   Merchant: ${tx.merchant}');
-        print(
-          'SMS_DEBUG:   From SMS: "${tx.originalMessage.length > 100 ? tx.originalMessage.substring(0, 100) + "..." : tx.originalMessage}"',
-        );
-      }
 
       // Filter based on settings
       final filteredTransactions = await _filterTransactions(
         parsedTransactions,
       );
-      print(
-        'SMS_DEBUG: After filtering: ${filteredTransactions.length} transactions remain',
-      );
 
       // Update last processed time
       await _settingsService.setLastSmsProcessedTime(now);
 
-      print('SMS_DEBUG: ========== SMS PROCESSING COMPLETE ==========');
       return filteredTransactions;
     } catch (e) {
-      print('SMS_DEBUG: Error processing SMS messages: $e');
       return [];
+    }
+  }
+
+  /// Process new SMS messages and auto-create transactions if enabled
+  Future<int> processNewSmsAndAutoCreate(
+    Function(Transaction) addTransaction,
+  ) async {
+    final isReady = await _isServiceReady();
+    if (!isReady) {
+      return 0;
+    }
+
+    // Check if auto-creation is enabled
+    final isAutoCreateEnabled = await _settingsService
+        .isAutoCreateTransactionsEnabled();
+    if (!isAutoCreateEnabled) {
+      return 0;
+    }
+
+    try {
+      // Get parsed transactions
+      final parsedTransactions = await processNewSmsMessages();
+
+      if (parsedTransactions.isEmpty) {
+        return 0;
+      }
+
+      // Get default account for auto-created transactions
+      // For now, we'll need the first available account
+      // This could be enhanced to allow user to select default account
+      int transactionsCreated = 0;
+
+      for (final parsed in parsedTransactions) {
+        try {
+          // Convert to Transaction and add
+          final transaction = convertToTransaction(parsed, 'default');
+          await addTransaction(transaction);
+          transactionsCreated++;
+        } catch (e) {
+          // Continue with other transactions if one fails
+          continue;
+        }
+      }
+
+      return transactionsCreated;
+    } catch (e) {
+      return 0;
     }
   }
 
@@ -171,60 +190,32 @@ class SmsService {
 
   Future<bool> _isServiceReady() async {
     final status = await initialize();
-    print('SMS_DEBUG: Service readiness check:');
-    print('SMS_DEBUG:   Has permission: ${status['hasPermission']}');
-    print('SMS_DEBUG:   Settings enabled: ${status['settingsEnabled']}');
-    print('SMS_DEBUG:   Is supported: ${status['isSupported']}');
-    print('SMS_DEBUG:   Is ready: ${status['isReady']}');
     return status['isReady'] as bool;
   }
 
   Future<List<app_models.SmsMessage>> _readNewMessages(DateTime? since) async {
     try {
       if (!await _permissionService.hasPermission()) {
-        print('SMS_DEBUG: No SMS permission granted');
         return [];
       }
 
       List<SmsMessage> messages;
 
       if (since != null) {
-        print('SMS_DEBUG: Querying SMS since: $since');
-        final startTime = since.millisecondsSinceEpoch;
-        print('SMS_DEBUG: Start timestamp: $startTime');
-        // Try without start parameter first to see if plugin works
-        print('SMS_DEBUG: Attempting query without start parameter...');
+        // Try without start parameter to avoid plugin timestamp issues
         try {
           messages = await _query.querySms(count: 50);
-          print(
-            'SMS_DEBUG: Success! Got ${messages.length} messages without start parameter',
-          );
         } catch (e) {
-          print('SMS_DEBUG: Query without start also failed: $e');
-          // If that fails too, try with a simpler approach
+          // If that fails too, try getting all messages
           messages = await _query.getAllSms;
         }
       } else {
-        // First time - get all messages (we'll filter by date later)
-        print('SMS_DEBUG: First time query - getting all messages');
+        // First time - get recent messages
         try {
           messages = await _query.querySms(count: 100);
-          print('SMS_DEBUG: Got ${messages.length} total messages');
         } catch (e) {
-          print('SMS_DEBUG: querySms failed, trying getAllSms: $e');
           messages = await _query.getAllSms;
-          print('SMS_DEBUG: getAllSms returned ${messages.length} messages');
         }
-      }
-
-      print('SMS_DEBUG: Total SMS messages retrieved: ${messages.length}');
-
-      // Log first few messages for debugging
-      for (int i = 0; i < messages.length && i < 10; i++) {
-        final msg = messages[i];
-        print(
-          'SMS_DEBUG: Message $i - Sender: "${msg.sender}", Body preview: "${msg.body?.substring(0, msg.body!.length > 50 ? 50 : msg.body!.length)}..."',
-        );
       }
 
       List<app_models.SmsMessage> convertedMessages = _convertToAppSmsMessages(
@@ -232,13 +223,8 @@ class SmsService {
       );
       final bankMessages = _filterBankSms(convertedMessages);
 
-      print(
-        'SMS_DEBUG: After bank filtering: ${bankMessages.length} bank messages found',
-      );
-
       return bankMessages;
     } catch (e) {
-      print('SMS_DEBUG: Error reading new SMS messages: $e');
       return [];
     }
   }
@@ -246,19 +232,12 @@ class SmsService {
   Future<List<ParsedTransaction>> _filterTransactions(
     List<ParsedTransaction> transactions,
   ) async {
-    print('SMS_DEBUG: ========== FILTERING TRANSACTIONS ==========');
     final minAmount = await _settingsService.getMinAmountThreshold();
     final enabledBanks = await _settingsService.getEnabledBanks();
 
-    print('SMS_DEBUG: Filter settings:');
-    print('SMS_DEBUG:   Min amount threshold: $minAmount');
-    print('SMS_DEBUG:   Enabled banks: $enabledBanks');
-
     List<ParsedTransaction> filteredTransactions = [];
 
-    for (int i = 0; i < transactions.length; i++) {
-      final transaction = transactions[i];
-
+    for (final transaction in transactions) {
       // Filter by amount
       bool passesAmountFilter = (transaction.amount ?? 0) >= minAmount;
 
@@ -267,24 +246,11 @@ class SmsService {
 
       bool passes = passesAmountFilter && passesBankFilter;
 
-      print('SMS_DEBUG: Transaction #${i + 1} filter result:');
-      print(
-        'SMS_DEBUG:   Amount: ${transaction.amount} (passes: $passesAmountFilter)',
-      );
-      print(
-        'SMS_DEBUG:   Bank: ${transaction.bankType} (passes: $passesBankFilter)',
-      );
-      print('SMS_DEBUG:   Overall: ${passes ? "✅ PASS" : "❌ FAIL"}');
-
       if (passes) {
         filteredTransactions.add(transaction);
       }
     }
 
-    print(
-      'SMS_DEBUG: Filtering complete: ${filteredTransactions.length}/${transactions.length} transactions passed',
-    );
-    print('SMS_DEBUG: ========== FILTERING COMPLETE ==========');
     return filteredTransactions;
   }
 
@@ -456,10 +422,6 @@ class SmsService {
   List<app_models.SmsMessage> _filterBankSms(
     List<app_models.SmsMessage> messages,
   ) {
-    print(
-      'SMS_DEBUG: Starting bank SMS filtering on ${messages.length} messages',
-    );
-
     const bankKeywords = [
       'bank',
       'debit',
@@ -539,8 +501,7 @@ class SmsService {
 
     List<app_models.SmsMessage> bankMessages = [];
 
-    for (int i = 0; i < messages.length; i++) {
-      final sms = messages[i];
+    for (final sms in messages) {
       final bodyLower = sms.body.toLowerCase();
       final senderUpper = sms.sender.toUpperCase();
 
@@ -563,33 +524,9 @@ class SmsService {
 
       if (isBank) {
         bankMessages.add(sms);
-        print('SMS_DEBUG: ✅ BANK MESSAGE #${bankMessages.length}:');
-        print('SMS_DEBUG:   Sender: "${sms.sender}"');
-        print('SMS_DEBUG:   Body: "${sms.body}"');
-        print(
-          'SMS_DEBUG:   Reason: ${isBankSender
-              ? "Bank Sender"
-              : hasBankKeywords
-              ? "Bank Keywords"
-              : "Bank Name"}',
-        );
-        print('SMS_DEBUG:   Timestamp: ${sms.timestamp}');
-        print('SMS_DEBUG: ');
-      } else {
-        // Log first few non-bank messages for comparison
-        if (i < 5) {
-          print('SMS_DEBUG: ❌ Non-bank message:');
-          print('SMS_DEBUG:   Sender: "${sms.sender}"');
-          print(
-            'SMS_DEBUG:   Body preview: "${sms.body.length > 50 ? sms.body.substring(0, 50) + "..." : sms.body}"',
-          );
-        }
       }
     }
 
-    print(
-      'SMS_DEBUG: Bank filtering complete - Found ${bankMessages.length} bank messages out of ${messages.length} total',
-    );
     return bankMessages;
   }
 }
