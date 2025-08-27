@@ -122,6 +122,7 @@ class _SmsReviewScreenState extends State<SmsReviewScreen> {
               ],
             )
           : FloatingActionButton(
+              heroTag: "sms_scan",
               onPressed: _processNewSms,
               child: const Icon(Icons.sms),
             ),

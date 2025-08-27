@@ -6,10 +6,17 @@ import 'bank_pattern_service.dart';
 class SmsParserService {
   /// Parse a single SMS message into a transaction
   ParsedTransaction? parseSmsMessage(SmsMessage sms) {
-    // Find matching bank pattern
-    final pattern = BankPatternService.getPatternBySender(sms.sender);
+    // First try to find matching bank pattern by sender
+    BankSmsPattern? pattern = BankPatternService.getPatternBySender(sms.sender);
+
+    // If not found by sender, try to identify bank by message content
+    if (pattern == null) {
+      pattern = _getPatternByContent(sms.body);
+    }
+
     if (pattern == null || !pattern.isActive) {
-      return null;
+      // If still no pattern found, try generic parsing
+      return _tryGenericParsing(sms);
     }
 
     // Try to parse with each transaction type pattern
@@ -31,7 +38,8 @@ class SmsParserService {
       }
     }
 
-    return null;
+    // If pattern-based parsing failed, try generic parsing
+    return _tryGenericParsing(sms);
   }
 
   /// Parse multiple SMS messages
@@ -347,5 +355,174 @@ class SmsParserService {
     stats['byTransactionType'] = byTransactionType;
 
     return stats;
+  }
+
+  /// Get bank pattern by analyzing message content
+  BankSmsPattern? _getPatternByContent(String messageBody) {
+    final body = messageBody.toLowerCase();
+
+    // Check for bank names in the message
+    if (body.contains('rbl bank')) {
+      final patterns = BankPatternService.getPatternsForBank(BankType.rbl);
+      return patterns.isNotEmpty ? patterns.first : null;
+    } else if (body.contains('hdfc') || body.contains('hdfc bank')) {
+      final patterns = BankPatternService.getPatternsForBank(BankType.hdfc);
+      return patterns.isNotEmpty ? patterns.first : null;
+    } else if (body.contains('sbi') || body.contains('state bank')) {
+      final patterns = BankPatternService.getPatternsForBank(BankType.sbi);
+      return patterns.isNotEmpty ? patterns.first : null;
+    } else if (body.contains('icici')) {
+      final patterns = BankPatternService.getPatternsForBank(BankType.icici);
+      return patterns.isNotEmpty ? patterns.first : null;
+    } else if (body.contains('axis')) {
+      final patterns = BankPatternService.getPatternsForBank(BankType.axis);
+      return patterns.isNotEmpty ? patterns.first : null;
+    } else if (body.contains('kotak')) {
+      final patterns = BankPatternService.getPatternsForBank(BankType.kotak);
+      return patterns.isNotEmpty ? patterns.first : null;
+    }
+
+    return null;
+  }
+
+  /// Try generic parsing when pattern-based parsing fails
+  ParsedTransaction? _tryGenericParsing(SmsMessage sms) {
+    final body = sms.body.toLowerCase();
+
+    // Look for basic transaction indicators
+    bool hasDebit = body.contains('debited') || body.contains('debit');
+    bool hasCredit = body.contains('credited') || body.contains('credit');
+    bool hasUPI = body.contains('upi');
+    bool hasATM = body.contains('atm');
+
+    if (!hasDebit && !hasCredit) {
+      return null; // Not a transaction SMS
+    }
+
+    // Try to extract amount with generic patterns
+    double? amount = _extractAmountGeneric(body);
+    if (amount == null) {
+      return null;
+    }
+
+    // Determine transaction type
+    TransactionType transactionType;
+    if (hasUPI) {
+      transactionType = TransactionType.upi;
+    } else if (hasATM) {
+      transactionType = TransactionType.atm;
+    } else if (hasDebit) {
+      transactionType = TransactionType.debit;
+    } else {
+      transactionType = TransactionType.credit;
+    }
+
+    // Extract account number
+    String? accountNumber = _extractAccountGeneric(sms.body);
+
+    // Determine bank type from content
+    BankType bankType = _determineBankTypeFromContent(sms.body);
+
+    return ParsedTransaction(
+      smsId: sms.id,
+      sender: sms.sender,
+      originalMessage: sms.body,
+      smsTimestamp: sms.timestamp,
+      amount: amount,
+      currency: 'INR',
+      merchant: null,
+      accountNumber: accountNumber,
+      transactionType: transactionType,
+      bankType: bankType,
+      transactionDate: _extractTransactionDate(sms.body) ?? sms.timestamp,
+      referenceNumber: _extractReferenceGeneric(sms.body),
+      balance: null,
+      upiId: null,
+      confidence: 0.6, // Lower confidence for generic parsing
+      matchedPatterns: ['generic'],
+      requiresReview: true, // Always requires review for generic parsing
+    );
+  }
+
+  /// Extract amount using generic patterns
+  double? _extractAmountGeneric(String body) {
+    // Common amount patterns
+    final amountPatterns = [
+      RegExp(r'rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?)', caseSensitive: false),
+      RegExp(r'inr\s*(\d+(?:,\d+)*(?:\.\d{2})?)', caseSensitive: false),
+      RegExp(
+        r'amount\s*[:=]?\s*(\d+(?:,\d+)*(?:\.\d{2})?)',
+        caseSensitive: false,
+      ),
+    ];
+
+    for (final pattern in amountPatterns) {
+      final match = pattern.firstMatch(body);
+      if (match != null) {
+        final amount = _parseAmount(match.group(1)!);
+        if (amount != null && amount > 0) {
+          return amount;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /// Extract account number using generic patterns
+  String? _extractAccountGeneric(String body) {
+    final accountPatterns = [
+      RegExp(r'a/c\s*(\w+\d+)', caseSensitive: false),
+      RegExp(r'account\s*(\w+\d+)', caseSensitive: false),
+      RegExp(r'xx(\d+)', caseSensitive: false),
+    ];
+
+    for (final pattern in accountPatterns) {
+      final match = pattern.firstMatch(body);
+      if (match != null) {
+        return match.group(1);
+      }
+    }
+
+    return null;
+  }
+
+  /// Extract reference number using generic patterns
+  String? _extractReferenceGeneric(String body) {
+    final refPatterns = [
+      RegExp(r'upi\s*ref\s*(\d+)', caseSensitive: false),
+      RegExp(r'ref\s*[:=]?\s*([a-zA-Z0-9]+)', caseSensitive: false),
+      RegExp(r'txn\s*[:=]?\s*([a-zA-Z0-9]+)', caseSensitive: false),
+    ];
+
+    for (final pattern in refPatterns) {
+      final match = pattern.firstMatch(body);
+      if (match != null) {
+        return match.group(1);
+      }
+    }
+
+    return null;
+  }
+
+  /// Determine bank type from message content
+  BankType _determineBankTypeFromContent(String body) {
+    final bodyLower = body.toLowerCase();
+
+    if (bodyLower.contains('rbl bank')) return BankType.rbl;
+    if (bodyLower.contains('hdfc')) return BankType.hdfc;
+    if (bodyLower.contains('sbi') || bodyLower.contains('state bank'))
+      return BankType.sbi;
+    if (bodyLower.contains('icici')) return BankType.icici;
+    if (bodyLower.contains('axis')) return BankType.axis;
+    if (bodyLower.contains('kotak')) return BankType.kotak;
+    if (bodyLower.contains('pnb') || bodyLower.contains('punjab national'))
+      return BankType.pnb;
+    if (bodyLower.contains('bob') || bodyLower.contains('bank of baroda'))
+      return BankType.bob;
+    if (bodyLower.contains('canara')) return BankType.canara;
+    if (bodyLower.contains('union')) return BankType.union;
+
+    return BankType.other;
   }
 }

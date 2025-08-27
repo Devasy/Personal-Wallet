@@ -147,12 +147,13 @@ class SmsSettingsService {
 
   /// Get all SMS settings as a map
   Future<Map<String, dynamic>> getAllSettings() async {
+    final enabledBanks = await getEnabledBanks();
     return {
       'smsParsingEnabled': await isSmsParsingEnabled(),
       'autoCreateTransactions': await isAutoCreateTransactionsEnabled(),
       'allowedSenders': await getAllowedSenders(),
       'lastSmsProcessed': await getLastSmsProcessedTime(),
-      'enabledBanks': await getEnabledBanks(),
+      'enabledBanks': enabledBanks.map((b) => b.toString()).toList(),
       'minAmountThreshold': await getMinAmountThreshold(),
       'backgroundProcessingEnabled': await isBackgroundProcessingEnabled(),
     };

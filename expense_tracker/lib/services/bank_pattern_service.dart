@@ -128,6 +128,33 @@ class BankPatternService {
         ],
       },
     ),
+
+    // RBL Bank
+    BankSmsPattern(
+      id: 'rbl_001',
+      bankType: BankType.rbl,
+      bankName: 'RBL Bank',
+      senderIds: ['RBL', 'RBLBNK', 'VM-RBLBNK', 'AD-RBLBNK', 'RBLBANK'],
+      patterns: {
+        TransactionType.debit: [
+          r'a/c\s*\w+\s*is\s*debited\s*for\s*Rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?)',
+          r'Rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?)\s*debited\s*from.*?(\w+)',
+          r'debited\s*for\s*Rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?)',
+        ],
+        TransactionType.credit: [
+          r'a/c\s*\w+\s*is\s*credited\s*with\s*Rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?)',
+          r'Rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?)\s*credited\s*to.*?(\w+)',
+          r'credited\s*with\s*Rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?)',
+        ],
+        TransactionType.upi: [
+          r'UPI\s*Ref\s*(\d+).*?Rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?)',
+          r'debited\s*for\s*Rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?).*?UPI\s*Ref\s*(\d+)',
+        ],
+        TransactionType.transfer: [
+          r'debited\s*for\s*Rs\.?\s*(\d+(?:,\d+)*(?:\.\d{2})?).*?credited\s*to\s*a/c\s*(\w+)',
+        ],
+      },
+    ),
   ];
 
   static List<BankSmsPattern> get defaultPatterns =>

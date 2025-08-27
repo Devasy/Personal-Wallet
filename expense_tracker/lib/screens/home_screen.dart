@@ -216,6 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: "home_fab",
         onPressed: () => _showAddTransactionDialog(),
         icon: const Icon(Icons.add),
         label: const Text('Add Expense'),

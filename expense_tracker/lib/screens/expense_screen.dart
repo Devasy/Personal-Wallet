@@ -241,6 +241,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: "expense_fab",
         onPressed: _navigateToAddTransaction,
         child: const Icon(Icons.add),
       ),
