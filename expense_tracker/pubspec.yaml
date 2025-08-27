@@ -38,6 +38,11 @@ dependencies:
   
   # Material You dynamic colors
   dynamic_color: ^1.7.0
+  
+  # SMS and Permissions
+  flutter_sms_inbox: ^1.0.4
+  permission_handler: ^11.3.1
+  shared_preferences: ^2.3.2
 
 dev_dependencies:
   flutter_test:

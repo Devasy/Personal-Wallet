@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
@@ -148,7 +147,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     gradient: LinearGradient(
                       colors: [
                         Theme.of(context).colorScheme.primary,
-                        Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                        Theme.of(
+                          context,
+                        ).colorScheme.primary.withValues(alpha: 0.8),
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -541,12 +542,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
         context,
         listen: false,
       );
+      final scaffoldMessenger = ScaffoldMessenger.of(context);
 
       try {
         await accountProvider.deleteAccount(account.id);
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          scaffoldMessenger.showSnackBar(
             const SnackBar(content: Text('Account deleted successfully')),
           );
         }
@@ -810,7 +812,7 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
           type: _selectedType,
           initialBalance: balance,
           currencyCode: _selectedCurrency,
-          color: _selectedColor.value,
+          color: _selectedColor.toARGB32(),
           isDebt: _isDebt,
         );
       } else {
@@ -820,7 +822,7 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
           type: _selectedType,
           balance: balance,
           currencyCode: _selectedCurrency,
-          color: _selectedColor.value,
+          color: _selectedColor.toARGB32(),
           isDebt: _isDebt,
         );
 
@@ -1106,9 +1108,9 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
                       if (_isLoading)
                         const Center(child: CircularProgressIndicator())
                       else if (_accountTransactions.isEmpty)
-                        Container(
+                        const SizedBox(
                           height: 100,
-                          child: const Center(
+                          child: Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
