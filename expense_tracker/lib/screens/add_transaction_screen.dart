@@ -550,14 +550,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen>
       );
 
       AppUtils.heavyHaptic();
-      AppUtils.showSuccessSnackBar(context, 'Transaction saved successfully!');
 
-      // Go back to previous screen
       if (mounted) {
+        AppUtils.showSuccessSnackBar(
+          context,
+          'Transaction saved successfully!',
+        );
         Navigator.of(context).pop(true); // Return true to indicate success
       }
     } catch (e) {
-      AppUtils.showErrorSnackBar(context, 'Failed to save transaction: $e');
+      if (mounted) {
+        AppUtils.showErrorSnackBar(context, 'Failed to save transaction: $e');
+      }
     } finally {
       if (mounted) {
         setState(() {
