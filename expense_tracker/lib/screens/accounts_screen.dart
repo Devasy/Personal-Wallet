@@ -213,6 +213,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: "accounts_fab",
         onPressed: () => _showAddAccountDialog(),
         child: const Icon(Icons.add),
       ),
@@ -1179,6 +1180,7 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: "account_details_fab",
         onPressed: () => _addTransactionToAccount(),
         icon: const Icon(Icons.add),
         label: const Text('Add Transaction'),

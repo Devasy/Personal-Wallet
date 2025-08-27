@@ -7,6 +7,8 @@ import 'screens/home_screen.dart';
 import 'screens/expense_screen.dart';
 import 'screens/accounts_screen.dart';
 import 'screens/analytics_screen.dart';
+import 'screens/sms_settings_screen.dart';
+import 'screens/sms_review_screen.dart';
 
 void main() {
   runApp(const PersonalWalletApp());
@@ -77,6 +79,10 @@ class PersonalWalletApp extends StatelessWidget {
             ),
             themeMode: ThemeMode.system,
             home: const MainScreen(),
+            routes: {
+              '/sms-settings': (context) => const SmsSettingsScreen(),
+              '/sms-review': (context) => const SmsReviewScreen(),
+            },
           );
         },
       ),

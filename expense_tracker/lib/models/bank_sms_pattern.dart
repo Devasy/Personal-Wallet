@@ -1,6 +1,18 @@
 enum TransactionType { debit, credit, upi, atm, transfer, unknown }
 
-enum BankType { sbi, hdfc, icici, axis, kotak, pnb, bob, canara, union, other }
+enum BankType {
+  sbi,
+  hdfc,
+  icici,
+  axis,
+  kotak,
+  pnb,
+  bob,
+  canara,
+  union,
+  rbl,
+  other,
+}
 
 class BankSmsPattern {
   final String id;

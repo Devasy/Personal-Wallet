@@ -40,7 +40,18 @@ class _SmsSettingsScreenState extends State<SmsSettingsScreen> {
         _autoCreateTransactions = settings['autoCreateTransactions'] as bool;
         _backgroundProcessing = settings['backgroundProcessingEnabled'] as bool;
         _minAmountThreshold = settings['minAmountThreshold'] as double;
-        _enabledBanks = List<BankType>.from(settings['enabledBanks'] as List);
+
+        // Convert strings back to BankType enums
+        final bankStrings = List<String>.from(settings['enabledBanks'] as List);
+        _enabledBanks = bankStrings
+            .map(
+              (str) => BankType.values.firstWhere(
+                (b) => b.toString() == str,
+                orElse: () => BankType.other,
+              ),
+            )
+            .toList();
+
         _isLoading = false;
       });
 
@@ -115,7 +126,18 @@ class _SmsSettingsScreenState extends State<SmsSettingsScreen> {
           setState(() => _minAmountThreshold = value);
           break;
         case 'enabledBanks':
-          setState(() => _enabledBanks = List<BankType>.from(value));
+          // Convert strings back to BankType enums
+          final bankStrings = List<String>.from(value as List);
+          setState(
+            () => _enabledBanks = bankStrings
+                .map(
+                  (str) => BankType.values.firstWhere(
+                    (b) => b.toString() == str,
+                    orElse: () => BankType.other,
+                  ),
+                )
+                .toList(),
+          );
           break;
       }
     } catch (e) {
@@ -316,7 +338,11 @@ class _SmsSettingsScreenState extends State<SmsSettingsScreen> {
                   } else {
                     newEnabledBanks.remove(bank);
                   }
-                  _updateSetting('enabledBanks', newEnabledBanks);
+                  // Convert to strings for settings service
+                  final bankStrings = newEnabledBanks
+                      .map((b) => b.toString())
+                      .toList();
+                  _updateSetting('enabledBanks', bankStrings);
                 },
               ),
             ),
@@ -395,6 +421,8 @@ class _SmsSettingsScreenState extends State<SmsSettingsScreen> {
         return 'Canara Bank';
       case BankType.union:
         return 'Union Bank';
+      case BankType.rbl:
+        return 'RBL Bank';
       case BankType.other:
         return 'Other Banks';
     }
