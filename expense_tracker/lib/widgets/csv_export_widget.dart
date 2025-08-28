@@ -105,7 +105,7 @@ class _CSVExportWidgetState extends State<CSVExportWidget> {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          value: _selectedExportType,
+          initialValue: _selectedExportType,
           isExpanded: true,
           decoration: InputDecoration(
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),

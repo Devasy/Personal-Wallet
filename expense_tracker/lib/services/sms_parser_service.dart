@@ -10,9 +10,7 @@ class SmsParserService {
     BankSmsPattern? pattern = BankPatternService.getPatternBySender(sms.sender);
 
     // If not found by sender, try to identify bank by message content
-    if (pattern == null) {
-      pattern = _getPatternByContent(sms.body);
-    }
+    pattern ??= _getPatternByContent(sms.body);
 
     if (pattern == null || !pattern.isActive) {
       // If still no pattern found, try generic parsing
@@ -511,15 +509,18 @@ class SmsParserService {
 
     if (bodyLower.contains('rbl bank')) return BankType.rbl;
     if (bodyLower.contains('hdfc')) return BankType.hdfc;
-    if (bodyLower.contains('sbi') || bodyLower.contains('state bank'))
+    if (bodyLower.contains('sbi') || bodyLower.contains('state bank')) {
       return BankType.sbi;
+    }
     if (bodyLower.contains('icici')) return BankType.icici;
     if (bodyLower.contains('axis')) return BankType.axis;
     if (bodyLower.contains('kotak')) return BankType.kotak;
-    if (bodyLower.contains('pnb') || bodyLower.contains('punjab national'))
+    if (bodyLower.contains('pnb') || bodyLower.contains('punjab national')) {
       return BankType.pnb;
-    if (bodyLower.contains('bob') || bodyLower.contains('bank of baroda'))
+    }
+    if (bodyLower.contains('bob') || bodyLower.contains('bank of baroda')) {
       return BankType.bob;
+    }
     if (bodyLower.contains('canara')) return BankType.canara;
     if (bodyLower.contains('union')) return BankType.union;
 
