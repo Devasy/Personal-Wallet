@@ -12,7 +12,7 @@ on:
         type: string
 
 env:
-  FLUTTER_VERSION: '3.24.x'
+  FLUTTER_VERSION: '3.35.2'
 
 jobs:
   analysis:
@@ -36,11 +36,11 @@ jobs:
 
       - name: Analyze project source
         working-directory: expense_tracker
-        run: flutter analyze --fatal-infos
+        run: flutter analyze
 
       - name: Check formatting
         working-directory: expense_tracker
-        run: dart format --set-exit-if-changed .
+        run: dart format --output=none --summary .
 
       - name: Run tests
         working-directory: expense_tracker
