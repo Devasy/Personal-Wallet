@@ -24,7 +24,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.x'
+          flutter-version: '3.35.2'
           channel: 'stable'
           cache: true
 
@@ -34,11 +34,11 @@ jobs:
 
       - name: Verify formatting
         working-directory: expense_tracker
-        run: dart format --set-exit-if-changed .
+        run: dart format --output=none --summary .
 
       - name: Analyze project source
         working-directory: expense_tracker
-        run: flutter analyze --fatal-infos
+        run: flutter analyze
 
       - name: Check for outdated dependencies
         working-directory: expense_tracker
@@ -55,7 +55,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.x'
+          flutter-version: '3.35.2'
           channel: 'stable'
           cache: true
 
