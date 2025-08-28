@@ -1,0 +1,146 @@
+name: Release Build
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g., v1.0.0)'
+        required: true
+        type: string
+
+env:
+  FLUTTER_VERSION: '3.24.x'
+
+jobs:
+  analysis:
+    name: Code Analysis
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Get dependencies
+        working-directory: expense_tracker
+        run: flutter pub get
+
+      - name: Analyze project source
+        working-directory: expense_tracker
+        run: flutter analyze --fatal-infos
+
+      - name: Check formatting
+        working-directory: expense_tracker
+        run: dart format --set-exit-if-changed .
+
+      - name: Run tests
+        working-directory: expense_tracker
+        run: flutter test
+
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: analysis
+    outputs:
+      upload_url: ${{ steps.create_release.outputs.upload_url }}
+      release_id: ${{ steps.create_release.outputs.id }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Get version from tag or input
+        id: get_version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "VERSION=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create Release
+        id: create_release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ steps.get_version.outputs.VERSION }}
+          release_name: Personal Wallet ${{ steps.get_version.outputs.VERSION }}
+          body: |
+            ## What's Changed
+            
+            Release notes will be updated manually.
+            
+            ### Downloads
+            - **Android APK**: Download the APK file for sideloading
+            - **Android AAB**: App Bundle for Google Play Store distribution
+            
+            ### Installation
+            - **Android**: Enable "Install from unknown sources" and install the APK
+            
+            Full Changelog: https://github.com/Devasy23/Personal-Wallet/compare/v1.0.0...${{ steps.get_version.outputs.VERSION }}
+          draft: false
+          prerelease: false
+
+  build-android-release:
+    name: Build Android Release
+    runs-on: ubuntu-latest
+    needs: create-release
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Get dependencies
+        working-directory: expense_tracker
+        run: flutter pub get
+
+      - name: Build Android APK Release
+        working-directory: expense_tracker
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Build Android App Bundle
+        working-directory: expense_tracker
+        run: flutter build appbundle --release
+
+      - name: Upload APK to Release
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ needs.create-release.outputs.upload_url }}
+          asset_path: expense_tracker/build/app/outputs/flutter-apk/app-release.apk
+          asset_name: personal-wallet-android.apk
+          asset_content_type: application/vnd.android.package-archive
+
+      - name: Upload AAB to Release
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ needs.create-release.outputs.upload_url }}
+          asset_path: expense_tracker/build/app/outputs/bundle/release/app-release.aab
+          asset_name: personal-wallet-android.aab
+          asset_content_type: application/octet-stream
