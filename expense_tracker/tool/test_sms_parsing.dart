@@ -1,5 +1,5 @@
-import '../lib/models/sms_message.dart';
-import '../lib/services/sms_parser_service.dart';
+import 'package:personal_wallet/models/sms_message.dart';
+import 'package:personal_wallet/services/sms_parser_service.dart';
 
 void main() {
   // Test SMS parsing with the user's example
