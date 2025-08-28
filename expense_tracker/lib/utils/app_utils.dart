@@ -1,12 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../models/currency.dart';
+import '../providers/currency_provider.dart';
 
 class AppUtils {
   // Currency formatting
-  static String formatCurrency(double amount, {String symbol = '\$'}) {
-    final formatter = NumberFormat.currency(symbol: symbol, decimalDigits: 2);
+  static String formatCurrency(
+    double amount, {
+    String? symbol,
+    Currency? currency,
+  }) {
+    final currencySymbol =
+        currency?.symbol ?? symbol ?? SupportedCurrencies.defaultCurrency.symbol;
+    final formatter =
+        NumberFormat.currency(symbol: currencySymbol, decimalDigits: 2);
     return formatter.format(amount);
+  }
+
+  static String formatCurrencyWithProvider(
+    BuildContext context,
+    double amount,
+  ) {
+    final currencyProvider = Provider.of<CurrencyProvider>(
+      context,
+      listen: false,
+    );
+    final currency = currencyProvider.selectedCurrency;
+    return formatCurrency(amount, currency: currency);
   }
 
   // Date formatting

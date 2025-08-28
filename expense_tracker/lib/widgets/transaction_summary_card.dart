@@ -168,7 +168,7 @@ class _TransactionSummaryCardState extends State<TransactionSummaryCard>
                 children: [
                   if (widget.selectedTransactions.isNotEmpty) ...[
                     Text(
-                      AppUtils.formatCurrency(selectedAmount),
+                      AppUtils.formatCurrencyWithProvider(context, selectedAmount),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: AppUtils.getAmountColor(
                           selectedAmount,
@@ -178,14 +178,14 @@ class _TransactionSummaryCardState extends State<TransactionSummaryCard>
                       ),
                     ),
                     Text(
-                      '/ ${AppUtils.formatCurrency(totalAmount)}',
+                      '/ ${AppUtils.formatCurrencyWithProvider(context, totalAmount)}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ] else ...[
                     Text(
-                      AppUtils.formatCurrency(totalAmount),
+                      AppUtils.formatCurrencyWithProvider(context, totalAmount),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: AppUtils.getAmountColor(
                           totalAmount,

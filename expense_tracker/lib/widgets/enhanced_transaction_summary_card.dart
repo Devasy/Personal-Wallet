@@ -283,7 +283,7 @@ class _EnhancedTransactionSummaryCardState
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  AppUtils.formatCurrency(selectedAmount),
+                  AppUtils.formatCurrencyWithProvider(context, selectedAmount),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: AppUtils.getAmountColor(
                       selectedAmount,
@@ -297,7 +297,7 @@ class _EnhancedTransactionSummaryCardState
           ),
           const SizedBox(height: 8),
           Text(
-            '/ ${AppUtils.formatCurrency(totalAmount)}',
+            '/ ${AppUtils.formatCurrencyWithProvider(context, totalAmount)}',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -344,7 +344,7 @@ class _EnhancedTransactionSummaryCardState
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  AppUtils.formatCurrency(totalAmount),
+                  AppUtils.formatCurrencyWithProvider(context, totalAmount),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: AppUtils.getAmountColor(
                       totalAmount,

@@ -9,7 +9,7 @@ class NetWorthCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final netWorthColor = AppUtils.getNetWorthColor(netWorth);
-    final formattedNetWorth = AppUtils.formatCurrency(netWorth.abs());
+    final formattedNetWorth = AppUtils.formatCurrencyWithProvider(context, netWorth.abs());
 
     return Card(
       elevation: 4,

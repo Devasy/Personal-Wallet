@@ -85,7 +85,7 @@ class _MonthlyChartState extends State<MonthlyChart> {
                   getTooltipItem: (group, groupIndex, rod, rodIndex) {
                     String category = group.x == 0 ? 'Income' : 'Expense';
                     return BarTooltipItem(
-                      '$category\n${AppUtils.formatCurrency(rod.toY)}',
+                      '$category\n${AppUtils.formatCurrencyWithProvider(context, rod.toY)}',
                       const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
@@ -129,7 +129,7 @@ class _MonthlyChartState extends State<MonthlyChart> {
                     reservedSize: 60,
                     getTitlesWidget: (value, meta) {
                       return Text(
-                        AppUtils.formatCurrency(value),
+                        AppUtils.formatCurrencyWithProvider(context, value),
                         style: const TextStyle(
                           color: Colors.grey,
                           fontSize: 10,
@@ -213,7 +213,7 @@ class _MonthlyChartState extends State<MonthlyChart> {
         ),
         const SizedBox(height: 4),
         Text(
-          AppUtils.formatCurrency(value.abs()),
+          AppUtils.formatCurrencyWithProvider(context, value.abs()),
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             fontWeight: FontWeight.bold,
             color: color,

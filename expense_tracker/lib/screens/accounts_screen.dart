@@ -173,7 +173,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              AppUtils.formatCurrency(
+                              AppUtils.formatCurrencyWithProvider(
+                                context,
                                 accountProvider.totalBalance,
                               ),
                               style: Theme.of(context).textTheme.headlineMedium
@@ -292,7 +293,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            AppUtils.formatCurrency(account.balance),
+                            AppUtils.formatCurrencyWithProvider(context, account.balance),
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(
                                   color: account.balance >= 0
@@ -977,7 +978,7 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
                       const SizedBox(height: 16),
                       _buildInfoRow(
                         'Current Balance',
-                        _formatCurrencyWithSymbol(widget.account.balance),
+                        AppUtils.formatCurrencyWithProvider(context, widget.account.balance),
                         isBalance: true,
                       ),
                       _buildInfoRow('Currency', widget.account.currencyCode),
@@ -1158,7 +1159,7 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
                                 '${transaction.category} • ${AppUtils.formatDateTime(transaction.timestamp)}',
                               ),
                               trailing: Text(
-                                '${transaction.isDebit ? '-' : '+'}${AppUtils.formatCurrency(transaction.convertedAmount)}',
+                                '${transaction.isDebit ? '-' : '+'}${AppUtils.formatCurrencyWithProvider(context, transaction.convertedAmount)}',
                                 style: TextStyle(
                                   color: AppUtils.getAmountColor(
                                     transaction.convertedAmount,
@@ -1444,7 +1445,7 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
                   space: 8,
                   meta: meta,
                   child: Text(
-                    _formatCurrencyWithSymbol(value),
+                    AppUtils.formatCurrencyWithProvider(context, value),
                     style: TextStyle(color: Colors.grey[600], fontSize: 10),
                   ),
                 );
@@ -1499,7 +1500,7 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
                 if (index >= 0 && index < transactionDates.length) {
                   final date = transactionDates[index];
                   return LineTooltipItem(
-                    '${DateFormat('MMM dd, yyyy').format(date)}\n${_formatCurrencyWithSymbol(barSpot.y)}',
+                    '${DateFormat('MMM dd, yyyy').format(date)}\n${AppUtils.formatCurrencyWithProvider(context, barSpot.y)}',
                     const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -1575,33 +1576,6 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
     }
 
     return dates;
-  }
-
-  // Format currency with the account's currency symbol
-  String _formatCurrencyWithSymbol(double amount) {
-    final currency = widget.account.currencyCode;
-    final formattedAmount = amount.abs().toStringAsFixed(2);
-
-    // Add thousand separators
-    final parts = formattedAmount.split('.');
-    parts[0] = parts[0].replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]},',
-    );
-    final finalAmount = parts.join('.');
-
-    switch (currency) {
-      case 'INR':
-        return '₹$finalAmount';
-      case 'USD':
-        return '\$$finalAmount';
-      case 'EUR':
-        return '€$finalAmount';
-      case 'GBP':
-        return '£$finalAmount';
-      default:
-        return '$currency $finalAmount';
-    }
   }
 
   IconData _getAccountIcon(AccountType type) {

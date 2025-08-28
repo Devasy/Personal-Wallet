@@ -81,7 +81,8 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
             transaction.category.toLowerCase().contains(_searchQuery) ||
             (transaction.forWhom != null &&
                 transaction.forWhom!.toLowerCase().contains(_searchQuery)) ||
-            AppUtils.formatCurrency(
+            AppUtils.formatCurrencyWithProvider(
+              context,
               transaction.convertedAmount,
             ).contains(_searchQuery);
       }).toList();

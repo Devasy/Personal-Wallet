@@ -337,7 +337,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen>
                           children: [
                             Text(account.name),
                             Text(
-                              AppUtils.formatCurrency(account.balance),
+                              AppUtils.formatCurrencyWithProvider(context, account.balance),
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: AppUtils.getAmountColor(

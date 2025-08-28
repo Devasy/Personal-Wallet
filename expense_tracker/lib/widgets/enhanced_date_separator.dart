@@ -154,7 +154,7 @@ class _EnhancedDateSeparatorState extends State<EnhancedDateSeparator>
                           ),
                         ),
                         Text(
-                          AppUtils.formatCurrency(widget.totalAmount!),
+                          AppUtils.formatCurrencyWithProvider(context, widget.totalAmount!),
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: AppUtils.getAmountColor(widget.totalAmount!, widget.totalAmount! < 0),
                             fontWeight: FontWeight.bold,

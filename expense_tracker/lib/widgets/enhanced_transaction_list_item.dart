@@ -157,7 +157,8 @@ class _TransactionListItemState extends State<TransactionListItem>
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    AppUtils.formatCurrency(
+                                    AppUtils.formatCurrencyWithProvider(
+                                      context,
                                       widget.transaction.convertedAmount,
                                     ),
                                     style: Theme.of(context)

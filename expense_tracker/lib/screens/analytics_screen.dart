@@ -525,7 +525,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                                       showTitles: true,
                                       getTitlesWidget: (value, meta) {
                                         return Text(
-                                          AppUtils.formatCurrency(value),
+                                          AppUtils.formatCurrencyWithProvider(context, value),
                                           style: const TextStyle(fontSize: 10),
                                         );
                                       },
@@ -636,7 +636,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                           '${percentage.toStringAsFixed(1)}% of total balance',
                         ),
                         trailing: Text(
-                          AppUtils.formatCurrency(account.balance),
+                          AppUtils.formatCurrencyWithProvider(context, account.balance),
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: AppUtils.getAmountColor(
@@ -719,7 +719,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                     ),
                   ),
                   Text(
-                    '₹${amount.toStringAsFixed(2)}',
+                    AppUtils.formatCurrencyWithProvider(context, amount),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
@@ -828,7 +828,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                     ),
                   ),
                   Text(
-                    '₹${amount.toStringAsFixed(2)}',
+                    AppUtils.formatCurrencyWithProvider(context, amount),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,

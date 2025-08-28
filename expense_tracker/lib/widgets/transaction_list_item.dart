@@ -64,7 +64,7 @@ class TransactionListItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              '${transaction.isDebit ? '-' : '+'}${AppUtils.formatCurrency(transaction.convertedAmount)}',
+              '${transaction.isDebit ? '-' : '+'}${AppUtils.formatCurrencyWithProvider(context, transaction.convertedAmount)}',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: amountColor,
                 fontWeight: FontWeight.bold,

@@ -10,6 +10,7 @@ import '../widgets/net_worth_card.dart';
 import '../widgets/add_expense_modal.dart';
 import 'sms_review_screen.dart';
 import 'sms_settings_screen.dart';
+import 'currency_selection_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -76,6 +77,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   );
                   break;
+                case 'select_currency':
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const CurrencySelectionScreen(),
+                    ),
+                  );
+                  break;
               }
             },
             itemBuilder: (context) => [
@@ -86,6 +95,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     Icon(Icons.settings),
                     SizedBox(width: 8),
                     Text('SMS Settings'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'select_currency',
+                child: Row(
+                  children: [
+                    Icon(Icons.monetization_on),
+                    SizedBox(width: 8),
+                    Text('Select Currency'),
                   ],
                 ),
               ),
@@ -234,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Amount: ${AppUtils.formatCurrency(transaction.convertedAmount)}',
+              'Amount: ${AppUtils.formatCurrencyWithProvider(context, transaction.convertedAmount)}',
             ),
             Text('Category: ${transaction.category}'),
             Text('Date: ${AppUtils.formatDateTime(transaction.timestamp)}'),

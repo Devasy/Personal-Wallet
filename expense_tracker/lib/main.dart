@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/account_provider.dart';
+import 'providers/currency_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/expense_screen.dart';
 import 'screens/accounts_screen.dart';
@@ -24,6 +25,7 @@ class PersonalWalletApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider(create: (_) => AccountProvider()),
+        ChangeNotifierProvider(create: (_) => CurrencyProvider()),
       ],
       child: DynamicColorBuilder(
         builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {

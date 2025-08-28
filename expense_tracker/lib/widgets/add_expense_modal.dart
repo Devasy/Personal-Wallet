@@ -434,7 +434,7 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '${account.name} - ${AppUtils.formatCurrency(account.balance)}',
+                          '${account.name} - ${AppUtils.formatCurrencyWithProvider(context, account.balance)}',
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

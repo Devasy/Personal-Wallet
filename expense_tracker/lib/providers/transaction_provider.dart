@@ -66,12 +66,18 @@ class TransactionProvider with ChangeNotifier {
     _setError(null);
 
     try {
+      // Get the account to find its currency
+      final account = await _databaseService.getAccount(accountId);
+      if (account == null) {
+        throw Exception('Account not found');
+      }
+
       final transaction = Transaction(
         id: _uuid.v4(),
         accountId: accountId,
         description: description,
         amount: amount,
-        originalCurrency: 'USD', // TODO: Get from account
+        originalCurrency: account.currencyCode,
         convertedAmount: amount,
         category: category,
         forWhom: forWhom,
