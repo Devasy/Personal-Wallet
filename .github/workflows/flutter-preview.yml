@@ -11,7 +11,7 @@ on:
       - 'expense_tracker/**'
 
 env:
-  FLUTTER_VERSION: '3.24.x'
+  FLUTTER_VERSION: '3.35.2'
 
 jobs:
   analysis:
