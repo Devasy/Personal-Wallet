@@ -108,7 +108,7 @@ class CSVImportService {
     }
 
     // Helper to safely get a cell by header key
-    String _cell(List<dynamic> row, String key) {
+    String cell(List<dynamic> row, String key) {
       final idx = headers.indexOf(key);
       if (idx < 0 || idx >= row.length) return '';
       final val = row[idx];
@@ -122,9 +122,9 @@ class CSVImportService {
       final row = csvData[i];
       if (row.isEmpty || row.length < 6) continue;
 
-      final accountName = _cell(row, accountHeaderKey);
-      final balanceStr = _cell(row, 'balance');
-      final dateStr = _cell(row, 'date');
+      final accountName = cell(row, accountHeaderKey);
+      final balanceStr = cell(row, 'balance');
+      final dateStr = cell(row, 'date');
 
       if (accountName.isEmpty || balanceStr.isEmpty) continue;
 
@@ -234,7 +234,7 @@ class CSVImportService {
     accountHeaderKey ??= 'account'; // default to 'account' if none matched
 
     // Helper to safely get a cell by header key
-    String _cell(List<dynamic> row, String key) {
+    String cell(List<dynamic> row, String key) {
       final idx = headers.indexOf(key);
       if (idx < 0 || idx >= row.length) return '';
       final val = row[idx];
@@ -242,7 +242,7 @@ class CSVImportService {
     }
 
     // Flexible date parse
-    DateTime? _parseDate(String s) {
+    DateTime? parseDate(String s) {
       final value = s.trim();
       if (value.isEmpty) return null;
       try {
@@ -268,7 +268,7 @@ class CSVImportService {
     }
 
     // Robust amount normalization
-    String _normalizeAmount(String s) {
+    String normalizeAmount(String s) {
       // Keep digits, dot and minus only; remove currency symbols, spaces, commas, etc.
       final cleaned = s.replaceAll(RegExp(r'[^0-9\.-]'), '');
       // Also handle numbers like '1,234.56' which may still contain stray commas
@@ -293,12 +293,12 @@ class CSVImportService {
           continue; // Skip incomplete rows
         }
 
-        final dateStr = _cell(row, 'date');
-        final accountName = _cell(row, accountHeaderKey);
-        final type = _cell(row, 'type').toLowerCase();
-        final amountStrRaw = _cell(row, 'amount');
-        final description = _cell(row, 'description');
-        final category = _cell(row, 'category');
+        final dateStr = cell(row, 'date');
+        final accountName = cell(row, accountHeaderKey);
+        final type = cell(row, 'type').toLowerCase();
+        final amountStrRaw = cell(row, 'amount');
+        final description = cell(row, 'description');
+        final category = cell(row, 'category');
 
         print(
           'Parsed values - Date: $dateStr, Account: $accountName, Type: $type, Amount: $amountStrRaw',
@@ -307,15 +307,15 @@ class CSVImportService {
         // More flexible for_whom matching
         String? forWhom;
         if (headers.contains('for_whom')) {
-          forWhom = _cell(row, 'for_whom');
+          forWhom = cell(row, 'for_whom');
         } else if (headers.contains('for whom')) {
-          forWhom = _cell(row, 'for whom');
+          forWhom = cell(row, 'for whom');
         } else if (headers.contains('forwhom')) {
-          forWhom = _cell(row, 'forwhom');
+          forWhom = cell(row, 'forwhom');
         }
 
         // Parse date with more flexibility
-        final transactionDate = _parseDate(dateStr);
+        final transactionDate = parseDate(dateStr);
 
         if (transactionDate == null) {
           skippedRows.add('Row $i: Could not parse date: $dateStr');
@@ -325,7 +325,7 @@ class CSVImportService {
         // Parse amount
         double amount;
         try {
-          final amtStr = _normalizeAmount(amountStrRaw);
+          final amtStr = normalizeAmount(amountStrRaw);
           amount = double.parse(amtStr);
           print('Parsed amount successfully: $amount'); // Debug print
         } catch (e) {

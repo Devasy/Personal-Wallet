@@ -1,0 +1,133 @@
+name: 📱 SMS Parsing Issue
+description: Report issues with SMS parsing or bank integration
+title: "[SMS]: "
+labels: ["sms", "banking", "bug"]
+assignees: ["Devasy23"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an SMS parsing issue! 📱
+        This helps us improve bank message detection and transaction parsing.
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Prerequisites
+      description: By submitting this issue, you agree to follow our contributing guidelines
+      options:
+        - label: I have checked SMS permissions are granted
+          required: true
+        - label: I have searched for existing SMS-related issues
+          required: true
+
+  - type: dropdown
+    id: issue-type
+    attributes:
+      label: Issue Type
+      description: What type of SMS parsing issue are you experiencing?
+      options:
+        - SMS not detected
+        - SMS detected but not parsed
+        - Wrong transaction amount
+        - Wrong transaction type (debit/credit)
+        - Wrong bank detection
+        - Missing merchant information
+        - Duplicate transactions
+        - Other parsing error
+    validations:
+      required: true
+
+  - type: dropdown
+    id: bank
+    attributes:
+      label: Bank
+      description: Which bank sent the SMS?
+      options:
+        - State Bank of India (SBI)
+        - HDFC Bank
+        - ICICI Bank
+        - Axis Bank
+        - Kotak Mahindra Bank
+        - Punjab National Bank (PNB)
+        - Bank of Baroda (BOB)
+        - Canara Bank
+        - Union Bank
+        - RBL Bank
+        - Other (please specify in description)
+    validations:
+      required: true
+
+  - type: textarea
+    id: sms-content
+    attributes:
+      label: SMS Content
+      description: Please provide the exact SMS text (mask sensitive information like account numbers)
+      placeholder: |
+        Example:
+        Your a/c XX1234 is debited for Rs.500.00 on 27-08-25...
+        
+        ⚠️ Important: Replace actual account numbers with XX1234, card numbers with XX5678, etc.
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: sender-id
+    attributes:
+      label: SMS Sender ID
+      description: The sender ID/phone number of the SMS
+      placeholder: "e.g., VM-RBLBNK, +919876543210"
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-parsing
+    attributes:
+      label: Expected Transaction Details
+      description: What transaction details should have been extracted?
+      placeholder: |
+        - Amount: ₹500.00
+        - Type: Debit
+        - Bank: RBL Bank
+        - Merchant: Amazon
+        - Date: 27-08-2025
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual-parsing
+    attributes:
+      label: Actual Parsing Result
+      description: What actually happened? (Not detected, wrong amount, etc.)
+      placeholder: Describe what the app actually parsed or if it didn't detect the SMS at all
+    validations:
+      required: true
+
+  - type: textarea
+    id: debug-logs
+    attributes:
+      label: Debug Information
+      description: If you have access to debug logs, please include relevant SMS parsing logs
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: settings
+    attributes:
+      label: SMS Settings
+      description: Please confirm your SMS settings
+      options:
+        - label: SMS parsing is enabled
+        - label: This bank is enabled in settings
+        - label: Background processing is enabled (if applicable)
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context
+      description: Add any other context about the SMS parsing issue
+    validations:
+      required: false

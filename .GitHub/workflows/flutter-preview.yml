@@ -1,0 +1,79 @@
+name: Preview Build
+
+on:
+  pull_request:
+    branches: [ main, flutter-app ]
+    paths:
+      - 'expense_tracker/**'
+  push:
+    branches: [ flutter-app, develop ]
+    paths:
+      - 'expense_tracker/**'
+
+env:
+  FLUTTER_VERSION: '3.24.x'
+
+jobs:
+  analysis:
+    name: Code Analysis
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Get dependencies
+        working-directory: expense_tracker
+        run: flutter pub get
+
+      - name: Analyze project source
+        working-directory: expense_tracker
+        run: flutter analyze --fatal-infos
+
+      - name: Check formatting
+        working-directory: expense_tracker
+        run: dart format --set-exit-if-changed .
+
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    needs: analysis
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: Get dependencies
+        working-directory: expense_tracker
+        run: flutter pub get
+
+      - name: Build Android APK (Release)
+        working-directory: expense_tracker
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-apk
+          path: expense_tracker/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7

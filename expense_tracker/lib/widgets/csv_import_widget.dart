@@ -57,7 +57,7 @@ class _CSVImportWidgetState extends State<CSVImportWidget> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                value: _selectedFormat,
+                initialValue: _selectedFormat,
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
                   contentPadding: EdgeInsets.symmetric(
