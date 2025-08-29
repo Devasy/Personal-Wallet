@@ -452,13 +452,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TextButton(
             onPressed: () async {
               Navigator.of(context).pop();
+              final scaffoldMessenger = ScaffoldMessenger.of(context);
               final success = await Provider.of<SettingsProvider>(
                 context,
                 listen: false,
               ).resetSettings();
 
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                scaffoldMessenger.showSnackBar(
                   SnackBar(
                     content: Text(
                       success

@@ -520,6 +520,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _showDeleteAccountDialog(Account account) async {
+    // Get providers before any async operations
+    final accountProvider = Provider.of<AccountProvider>(
+      context,
+      listen: false,
+    );
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -542,12 +549,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
 
     if (confirmed == true) {
-      final accountProvider = Provider.of<AccountProvider>(
-        context,
-        listen: false,
-      );
-      final scaffoldMessenger = ScaffoldMessenger.of(context);
-
       try {
         await accountProvider.deleteAccount(account.id);
 
@@ -558,7 +559,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          scaffoldMessenger.showSnackBar(
             SnackBar(
               content: Text('Failed to delete account: $e'),
               backgroundColor: Colors.red,

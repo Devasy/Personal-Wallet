@@ -1,4 +1,5 @@
 import '../models/sms_message.dart' as app_models;
+import '../utils/logger.dart';
 import '../models/parsed_transaction.dart';
 import '../models/transaction.dart';
 import '../models/bank_sms_pattern.dart';
@@ -372,7 +373,7 @@ class SmsService {
       await _query.querySms(kinds: [SmsQueryKind.inbox], count: 1);
       return true;
     } catch (e) {
-      print('SMS reading not supported: $e');
+      AppLogger.debug('SMS reading not supported: $e');
       return false;
     }
   }
@@ -397,7 +398,7 @@ class SmsService {
 
       return _filterBankSms(convertedMessages);
     } catch (e) {
-      print('Error reading recent bank SMS messages: $e');
+      AppLogger.debug('Error reading recent bank SMS messages: $e');
       return [];
     }
   }

@@ -334,13 +334,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 context,
                 listen: false,
               );
+              final scaffoldMessenger = ScaffoldMessenger.of(context);
 
               try {
                 await transactionProvider.deleteTransaction(transaction.id);
                 _loadTransactions();
 
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  scaffoldMessenger.showSnackBar(
                     const SnackBar(
                       content: Text('Transaction deleted successfully'),
                     ),
@@ -348,7 +349,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 }
               } catch (e) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  scaffoldMessenger.showSnackBar(
                     SnackBar(content: Text('Failed to delete transaction: $e')),
                   );
                 }
