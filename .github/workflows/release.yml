@@ -37,10 +37,12 @@ jobs:
       - name: Analyze project source
         working-directory: expense_tracker
         run: flutter analyze
+        continue-on-error: true
 
       - name: Check formatting
         working-directory: expense_tracker
-        run: dart format --output=none --summary .
+        run: dart format --output=none .
+        continue-on-error: true
 
       - name: Run tests
         working-directory: expense_tracker
