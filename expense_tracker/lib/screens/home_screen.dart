@@ -9,7 +9,6 @@ import '../widgets/monthly_chart.dart';
 import '../widgets/net_worth_card.dart';
 import '../widgets/add_expense_modal.dart';
 import 'sms_review_screen.dart';
-import 'sms_settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -65,31 +64,12 @@ class _HomeScreenState extends State<HomeScreen> {
             },
             tooltip: 'SMS Import',
           ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              switch (value) {
-                case 'sms_settings':
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const SmsSettingsScreen(),
-                    ),
-                  );
-                  break;
-              }
+          IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: () {
+              Navigator.pushNamed(context, '/settings');
             },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'sms_settings',
-                child: Row(
-                  children: [
-                    Icon(Icons.settings),
-                    SizedBox(width: 8),
-                    Text('SMS Settings'),
-                  ],
-                ),
-              ),
-            ],
+            tooltip: 'Settings',
           ),
         ],
       ),
@@ -225,6 +205,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showTransactionDetails(Transaction transaction) {
+    final accountProvider = Provider.of<AccountProvider>(
+      context,
+      listen: false,
+    );
+    final account = accountProvider.getAccountById(transaction.accountId);
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -234,7 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Amount: ${AppUtils.formatCurrency(transaction.convertedAmount)}',
+              'Amount: ${AppUtils.formatAccountCurrency(transaction.amount, account?.currencyCode ?? transaction.originalCurrency)}',
             ),
             Text('Category: ${transaction.category}'),
             Text('Date: ${AppUtils.formatDateTime(transaction.timestamp)}'),

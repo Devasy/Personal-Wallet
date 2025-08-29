@@ -292,7 +292,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            AppUtils.formatCurrency(account.balance),
+                            AppUtils.formatAccountCurrency(
+                              account.balance,
+                              account.currencyCode,
+                            ),
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(
                                   color: account.balance >= 0
@@ -1158,7 +1161,7 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
                                 '${transaction.category} • ${AppUtils.formatDateTime(transaction.timestamp)}',
                               ),
                               trailing: Text(
-                                '${transaction.isDebit ? '-' : '+'}${AppUtils.formatCurrency(transaction.convertedAmount)}',
+                                '${transaction.isDebit ? '-' : '+'}${AppUtils.formatAccountCurrency(transaction.amount, widget.account.currencyCode)}',
                                 style: TextStyle(
                                   color: AppUtils.getAmountColor(
                                     transaction.convertedAmount,

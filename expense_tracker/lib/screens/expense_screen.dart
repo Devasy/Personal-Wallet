@@ -8,6 +8,8 @@ import '../widgets/add_expense_modal.dart';
 import '../widgets/transaction_summary_card.dart';
 import '../widgets/enhanced_transaction_list.dart';
 import '../widgets/empty_transaction_state.dart';
+import '../widgets/csv_import_widget.dart';
+import '../widgets/csv_export_widget.dart';
 
 class ExpenseScreen extends StatefulWidget {
   final String? accountId;
@@ -140,6 +142,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 case 'sample_data':
                   _loadSampleData();
                   break;
+                case 'settings':
+                  Navigator.pushNamed(context, '/settings');
+                  break;
               }
             },
             itemBuilder: (context) => [
@@ -170,6 +175,16 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     Icon(Icons.data_usage),
                     SizedBox(width: 8),
                     Text('Load Sample Data'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'settings',
+                child: Row(
+                  children: [
+                    Icon(Icons.settings),
+                    SizedBox(width: 8),
+                    Text('Settings'),
                   ],
                 ),
               ),
@@ -280,18 +295,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   void _showImportDialog() {
     showDialog(
       context: context,
-      builder: (context) => const AlertDialog(
-        title: Text('Import Transactions'),
-        content: Text('Import functionality coming soon!'),
-      ),
-    );
+      builder: (context) => const CSVImportWidget(),
+    ).then((_) {
+      _loadTransactions();
+    });
   }
 
   void _showExportDialog() {
-    // TODO: Implement export functionality
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Export functionality coming soon!')),
-    );
+    showDialog(context: context, builder: (context) => const CSVExportWidget());
   }
 
   void _showTransactionDetails(Transaction transaction) {

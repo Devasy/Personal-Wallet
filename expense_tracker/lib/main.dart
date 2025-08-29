@@ -3,10 +3,13 @@ import 'package:provider/provider.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/account_provider.dart';
+import 'providers/settings_provider.dart';
+import 'providers/currency_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/expense_screen.dart';
 import 'screens/accounts_screen.dart';
 import 'screens/analytics_screen.dart';
+import 'screens/settings_screen.dart';
 import 'screens/sms_settings_screen.dart';
 import 'screens/sms_review_screen.dart';
 import 'services/sms_service.dart';
@@ -24,6 +27,14 @@ class PersonalWalletApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider(create: (_) => AccountProvider()),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ChangeNotifierProxyProvider<SettingsProvider, CurrencyProvider>(
+          create: (context) => CurrencyProvider(
+            Provider.of<SettingsProvider>(context, listen: false),
+          ),
+          update: (context, settingsProvider, currencyProvider) =>
+              currencyProvider ?? CurrencyProvider(settingsProvider),
+        ),
       ],
       child: DynamicColorBuilder(
         builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
@@ -81,6 +92,7 @@ class PersonalWalletApp extends StatelessWidget {
             themeMode: ThemeMode.system,
             home: const MainScreen(),
             routes: {
+              '/settings': (context) => const SettingsScreen(),
               '/sms-settings': (context) => const SmsSettingsScreen(),
               '/sms-review': (context) => const SmsReviewScreen(),
             },
