@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../models/transaction.dart';
 import '../models/account.dart';
 import '../utils/app_utils.dart';
+import '../services/transaction_actions_service.dart';
 
 class TransactionListItem extends StatefulWidget {
   final Transaction transaction;
@@ -10,6 +11,8 @@ class TransactionListItem extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onDuplicate;
+  final VoidCallback? onLongPress;
   final bool isSelected;
   final String? heroTag;
   final bool showDate;
@@ -22,6 +25,8 @@ class TransactionListItem extends StatefulWidget {
     this.onTap,
     this.onEdit,
     this.onDelete,
+    this.onDuplicate,
+    this.onLongPress,
     this.isSelected = false,
     this.heroTag,
     this.showDate = true,
@@ -96,6 +101,9 @@ class _TransactionListItemState extends State<TransactionListItem>
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: widget.onTap,
+                  onLongPress:
+                      widget.onLongPress ??
+                      () => _showTransactionActions(context),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: 12,
@@ -294,6 +302,16 @@ class _TransactionListItemState extends State<TransactionListItem>
           ),
         );
       },
+    );
+  }
+
+  void _showTransactionActions(BuildContext context) {
+    TransactionActionsService.showTransactionActionsModal(
+      context: context,
+      transaction: widget.transaction,
+      onEdit: widget.onEdit,
+      onDelete: widget.onDelete,
+      onDuplicate: widget.onDuplicate,
     );
   }
 

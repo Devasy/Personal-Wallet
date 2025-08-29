@@ -83,8 +83,10 @@ class EnhancedTransactionList extends StatelessWidget {
             isSelected: isSelected,
             heroTag: 'simple-list-${transaction.id}',
             onTap: () => onTransactionTap?.call(transaction),
-            onEdit: () => onEdit?.call(transaction),
-            onDelete: () => onDelete?.call(transaction),
+            onEdit: onEdit != null ? () => onEdit?.call(transaction) : null,
+            onDelete: onDelete != null
+                ? () => onDelete?.call(transaction)
+                : null,
           ),
         );
       },
@@ -182,8 +184,10 @@ class EnhancedTransactionList extends StatelessWidget {
                 heroTag: 'grouped-list-${transaction.id}',
                 showDate: false, // Date is already shown in separator
                 onTap: () => onTransactionTap?.call(transaction),
-                onEdit: () => onEdit?.call(transaction),
-                onDelete: () => onDelete?.call(transaction),
+                onEdit: onEdit != null ? () => onEdit?.call(transaction) : null,
+                onDelete: onDelete != null
+                    ? () => onDelete?.call(transaction)
+                    : null,
               ),
             ),
           );

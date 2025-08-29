@@ -10,6 +10,7 @@ import '../widgets/enhanced_transaction_list.dart';
 import '../widgets/empty_transaction_state.dart';
 import '../widgets/csv_import_widget.dart';
 import '../widgets/csv_export_widget.dart';
+import '../widgets/delete_transaction_dialog.dart';
 
 class ExpenseScreen extends StatefulWidget {
   final String? accountId;
@@ -318,57 +319,47 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => const AddExpenseModal(),
-    ).then((_) {
-      _loadTransactions();
+      builder: (context) => AddExpenseModal(transactionToEdit: transaction),
+    ).then((result) {
+      if (result == true) {
+        _loadTransactions();
+      }
     });
   }
 
   void _deleteTransaction(Transaction transaction) {
-    showDialog(
+    DeleteTransactionDialog.show(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Transaction'),
-        content: Text(
-          'Are you sure you want to delete "${transaction.description}"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.of(context).pop();
+      transaction: transaction,
+      onConfirm: () async {
+        try {
+          final transactionProvider = Provider.of<TransactionProvider>(
+            context,
+            listen: false,
+          );
 
-              final transactionProvider = Provider.of<TransactionProvider>(
-                context,
-                listen: false,
-              );
+          await transactionProvider.deleteTransaction(transaction.id);
+          _loadTransactions();
 
-              try {
-                await transactionProvider.deleteTransaction(transaction.id);
-                _loadTransactions();
-
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Transaction deleted successfully'),
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to delete transaction: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Transaction deleted successfully'),
+                backgroundColor: Colors.green,
+              ),
+            );
+          }
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Failed to delete transaction: $e'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      },
     );
   }
 }
