@@ -14,31 +14,10 @@ void main() {
     timestamp: DateTime.now(),
   );
 
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
+
 
   // Try to parse the SMS
   final parsed = smsParser.parseSmsMessage(testSms);
-
-  if (parsed != null) {
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-  } else {
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-  }
-
-// print(...); // Commented for linting
 
   // Test with another SMS format
   final testSms2 = SmsMessage(
@@ -49,18 +28,5 @@ void main() {
     timestamp: DateTime.now(),
   );
 
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-
   final parsed2 = smsParser.parseSmsMessage(testSms2);
-
-  if (parsed2 != null) {
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-// print(...); // Commented for linting
-  } else {
-// print(...); // Commented for linting
-  }
 }
