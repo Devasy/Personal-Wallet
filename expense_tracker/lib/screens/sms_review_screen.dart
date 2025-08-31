@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../models/parsed_transaction.dart';
 import '../models/sms_message.dart';
+import '../models/bank_sms_pattern.dart';
 import '../services/sms_service.dart';
+import '../providers/transaction_provider.dart';
+import '../providers/account_provider.dart';
 
 class SmsReviewScreen extends StatefulWidget {
   const SmsReviewScreen({super.key});
@@ -522,24 +526,208 @@ class _SmsReviewScreenState extends State<SmsReviewScreen> {
   Future<void> _addSelectedTransactions() async {
     if (_selectedTransactions.isEmpty) return;
 
-    try {
-      // Here you would integrate with your transaction provider
-      // to actually add the transactions to the user's account
+    // Show loading dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(
+        child: Card(
+          child: Padding(
+            padding: EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('Adding transactions...'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
 
-      // For now, just show success message
-      _showSuccess(
-        '${_selectedTransactions.length} transactions will be added',
+    try {
+      final transactionProvider = Provider.of<TransactionProvider>(
+        context,
+        listen: false,
+      );
+      final accountProvider = Provider.of<AccountProvider>(
+        context,
+        listen: false,
       );
 
-      // Remove selected transactions from the list
-      setState(() {
-        _parsedTransactions.removeWhere(
-          (t) => _selectedTransactions.contains(t.smsId),
+      // Ensure accounts are loaded
+      if (accountProvider.accounts.isEmpty) {
+        await accountProvider.loadAccounts();
+      }
+
+      // Get default account (first available account)
+      if (accountProvider.accounts.isEmpty) {
+        Navigator.of(context).pop(); // Close loading dialog
+        _showError('No accounts available. Please create an account first.');
+        return;
+      }
+
+      final defaultAccount = accountProvider.accounts.first;
+      int addedCount = 0;
+      int failedCount = 0;
+
+      // Get selected transactions
+      final selectedTransactionList = _parsedTransactions
+          .where((t) => _selectedTransactions.contains(t.smsId))
+          .toList();
+
+      // Add each selected transaction
+      for (final parsedTransaction in selectedTransactionList) {
+        try {
+          await transactionProvider.addTransaction(
+            accountId: defaultAccount.id,
+            description: _generateDescription(parsedTransaction),
+            amount: parsedTransaction.amount ?? 0.0,
+            category: _categorizeTransaction(parsedTransaction),
+            forWhom: null,
+            isDebit: _isDebitTransaction(parsedTransaction),
+            notes: _generateNotes(parsedTransaction),
+            timestamp:
+                parsedTransaction.transactionDate ??
+                parsedTransaction.smsTimestamp,
+          );
+          addedCount++;
+        } catch (e) {
+          failedCount++;
+          print('Failed to add transaction: $e');
+        }
+      }
+
+      // Close loading dialog
+      Navigator.of(context).pop();
+
+      if (addedCount > 0) {
+        _showSuccess(
+          '$addedCount transactions added successfully' +
+              (failedCount > 0 ? ' ($failedCount failed)' : ''),
         );
-        _selectedTransactions.clear();
-      });
+
+        // Remove successfully added transactions from the list
+        setState(() {
+          _parsedTransactions.removeWhere(
+            (t) => _selectedTransactions.contains(t.smsId),
+          );
+          _selectedTransactions.clear();
+        });
+      } else {
+        _showError('Failed to add transactions');
+      }
     } catch (e) {
+      // Close loading dialog
+      Navigator.of(context).pop();
       _showError('Failed to add transactions: $e');
     }
+  }
+
+  String _generateDescription(ParsedTransaction parsed) {
+    if (parsed.merchant != null && parsed.merchant!.isNotEmpty) {
+      return parsed.merchant!;
+    }
+
+    switch (parsed.transactionType) {
+      case TransactionType.upi:
+        return 'UPI Transaction';
+      case TransactionType.atm:
+        return 'ATM Withdrawal';
+      case TransactionType.transfer:
+        return 'Bank Transfer';
+      default:
+        return parsed.transactionType.toString().contains('credit')
+            ? 'Received'
+            : 'Payment';
+    }
+  }
+
+  String _categorizeTransaction(ParsedTransaction parsed) {
+    if (parsed.merchant != null) {
+      final merchant = parsed.merchant!.toLowerCase();
+
+      // Food and dining
+      if (merchant.contains('restaurant') ||
+          merchant.contains('food') ||
+          merchant.contains('cafe') ||
+          merchant.contains('hotel')) {
+        return 'Food & Dining';
+      }
+
+      // Shopping
+      if (merchant.contains('store') ||
+          merchant.contains('shop') ||
+          merchant.contains('mall') ||
+          merchant.contains('amazon') ||
+          merchant.contains('flipkart')) {
+        return 'Shopping';
+      }
+
+      // Transportation
+      if (merchant.contains('uber') ||
+          merchant.contains('ola') ||
+          merchant.contains('metro') ||
+          merchant.contains('taxi')) {
+        return 'Transportation';
+      }
+
+      // Fuel
+      if (merchant.contains('petrol') ||
+          merchant.contains('fuel') ||
+          merchant.contains('gas') ||
+          merchant.contains('hp') ||
+          merchant.contains('ioc') ||
+          merchant.contains('bpcl')) {
+        return 'Fuel';
+      }
+    }
+
+    // Default categories based on transaction type
+    switch (parsed.transactionType) {
+      case TransactionType.atm:
+        return 'Cash';
+      case TransactionType.credit:
+        return 'Income';
+      default:
+        return 'Others';
+    }
+  }
+
+  bool _isDebitTransaction(ParsedTransaction parsed) {
+    switch (parsed.transactionType) {
+      case TransactionType.credit:
+        return false; // Credit is income
+      case TransactionType.debit:
+      case TransactionType.upi:
+      case TransactionType.atm:
+      case TransactionType.transfer:
+        return true; // These are expenses
+      default:
+        return true; // Default to expense
+    }
+  }
+
+  String _generateNotes(ParsedTransaction parsed) {
+    final notes = <String>[];
+
+    notes.add('Imported from SMS');
+    notes.add('Sender: ${parsed.sender}');
+
+    if (parsed.referenceNumber != null) {
+      notes.add('Ref: ${parsed.referenceNumber}');
+    }
+
+    if (parsed.accountNumber != null) {
+      notes.add('Account: ***${parsed.accountNumber}');
+    }
+
+    if (parsed.confidence < 1.0) {
+      notes.add('Confidence: ${(parsed.confidence * 100).toStringAsFixed(0)}%');
+    }
+
+    return notes.join('\n');
   }
 }
