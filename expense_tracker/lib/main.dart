@@ -13,6 +13,8 @@ import 'screens/settings_screen.dart';
 import 'screens/sms_settings_screen.dart';
 import 'screens/sms_review_screen.dart';
 import 'services/sms_service.dart';
+import 'core/animations/animations.dart';
+import 'services/haptic/haptic_service.dart';
 
 void main() {
   runApp(const PersonalWalletApp());
@@ -217,13 +219,21 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _screens),
+      body: FadeIndexedStack(
+        index: _currentIndex,
+        children: _screens,
+        duration: AppAnimations.pageTransition,
+        curve: AppCurves.standard,
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
+          if (index != _currentIndex) {
+            HapticService.navigation();
+            setState(() {
+              _currentIndex = index;
+            });
+          }
         },
         destinations: const [
           NavigationDestination(

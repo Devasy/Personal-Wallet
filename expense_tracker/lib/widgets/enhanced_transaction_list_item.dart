@@ -4,6 +4,7 @@ import '../models/transaction.dart';
 import '../models/account.dart';
 import '../utils/app_utils.dart';
 import '../services/transaction_actions_service.dart';
+import '../core/animations/app_animations.dart';
 
 class TransactionListItem extends StatefulWidget {
   final Transaction transaction;
@@ -47,16 +48,16 @@ class _TransactionListItemState extends State<TransactionListItem>
   void initState() {
     super.initState();
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 300),
+      duration: AppAnimations.normal,
       vsync: this,
     );
 
     _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.elasticOut),
+      CurvedAnimation(parent: _animationController, curve: AppCurves.softEntry),
     );
 
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+      CurvedAnimation(parent: _animationController, curve: AppCurves.standard),
     );
 
     _animationController.forward();
@@ -115,7 +116,9 @@ class _TransactionListItemState extends State<TransactionListItem>
                         Hero(
                           tag:
                               widget.heroTag ??
-                              'transaction-icon-${widget.transaction.id}',
+                              AppAnimations.transactionHeroTag(
+                                widget.transaction.id,
+                              ),
                           child: Container(
                             width: 48,
                             height: 48,

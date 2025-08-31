@@ -11,6 +11,7 @@ import '../widgets/empty_transaction_state.dart';
 import '../widgets/csv_import_widget.dart';
 import '../widgets/csv_export_widget.dart';
 import '../widgets/delete_transaction_dialog.dart';
+import '../widgets/smart_animated_fab.dart';
 
 class ExpenseScreen extends StatefulWidget {
   final String? accountId;
@@ -25,6 +26,7 @@ class ExpenseScreen extends StatefulWidget {
 class _ExpenseScreenState extends State<ExpenseScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final ScrollController _scrollController = ScrollController();
   List<Transaction> _filteredTransactions = [];
   String _searchQuery = '';
   bool _isSearching = false;
@@ -43,6 +45,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -244,6 +247,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     : RefreshIndicator(
                         onRefresh: () async => _loadTransactions(),
                         child: EnhancedTransactionList(
+                          scrollController: _scrollController,
                           transactions: _filteredTransactions,
                           accounts: accountProvider.accounts,
                           onTransactionTap: _showTransactionDetails,
@@ -256,10 +260,12 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: "expense_fab",
+      floatingActionButton: SmartAnimatedFAB(
+        scrollController: _scrollController,
         onPressed: _navigateToAddTransaction,
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: 'Add Expense',
+        heroTag: "expense_fab",
       ),
     );
   }

@@ -4,6 +4,7 @@ import '../models/account.dart';
 import '../widgets/enhanced_transaction_list_item.dart';
 import '../widgets/enhanced_date_separator.dart';
 import '../widgets/enhanced_empty_transaction_state.dart';
+import '../core/animations/animations.dart';
 
 class EnhancedTransactionList extends StatelessWidget {
   final List<Transaction> transactions;
