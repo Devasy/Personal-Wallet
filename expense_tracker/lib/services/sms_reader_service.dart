@@ -310,16 +310,24 @@ class SmsReaderService {
     }).toList();
   }
 
-  /// Get recent bank SMS messages (last 30 days)
-  Future<List<app_models.SmsMessage>> getRecentBankSms({int? limit}) async {
-    final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
-    final allMessages = await getSmsInDateRange(
-      start: thirtyDaysAgo,
-      end: DateTime.now(),
-      limit: limit,
-    );
-
-    return filterBankSms(allMessages);
+  /// Get recent bank SMS messages (configurable days, default to all messages)
+  Future<List<app_models.SmsMessage>> getRecentBankSms({
+    int? limit,
+    int? daysBack,
+  }) async {
+    if (daysBack != null) {
+      final startDate = DateTime.now().subtract(Duration(days: daysBack));
+      final allMessages = await getSmsInDateRange(
+        start: startDate,
+        end: DateTime.now(),
+        limit: limit,
+      );
+      return filterBankSms(allMessages);
+    } else {
+      // Get all bank SMS messages without date filtering
+      final allMessages = await getAllSmsMessages(limit: limit);
+      return filterBankSms(allMessages);
+    }
   }
 
   /// Check if SMS reading is supported on this device

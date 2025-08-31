@@ -25,12 +25,15 @@ class _SmsReviewScreenState extends State<SmsReviewScreen> {
     _loadData();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({int? daysBack, bool forceAll = false}) async {
     setState(() => _isLoading = true);
 
     try {
       // Load recent SMS messages and parse them
-      final recentSms = await _smsService.getRecentBankSms(limit: 50);
+      final recentSms = await _smsService.getRecentBankSms(
+        limit: forceAll ? null : 50,
+        daysBack: daysBack,
+      );
       final parsed = _smsService.parseMessages(recentSms);
 
       setState(() {
@@ -59,6 +62,51 @@ class _SmsReviewScreenState extends State<SmsReviewScreen> {
     } catch (e) {
       setState(() => _isLoading = false);
       _showError('Failed to process new SMS: $e');
+    }
+  }
+
+  Future<void> _processAllHistoricalSms() async {
+    setState(() => _isLoading = true);
+
+    try {
+      // Reset processing state to allow processing all historical messages
+      await _smsService.resetLastProcessedTime();
+
+      final allTransactions = await _smsService.processAllSmsMessages();
+
+      setState(() {
+        _parsedTransactions = allTransactions;
+        _isLoading = false;
+      });
+
+      _showSuccess(
+        'Found ${allTransactions.length} transactions from all SMS history',
+      );
+    } catch (e) {
+      setState(() => _isLoading = false);
+      _showError('Failed to process historical SMS: $e');
+    }
+  }
+
+  Future<void> _processLastYearSms() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final yearTransactions = await _smsService.processAllSmsMessages(
+        daysBack: 365,
+      );
+
+      setState(() {
+        _parsedTransactions = yearTransactions;
+        _isLoading = false;
+      });
+
+      _showSuccess(
+        'Found ${yearTransactions.length} transactions from last year',
+      );
+    } catch (e) {
+      setState(() => _isLoading = false);
+      _showError('Failed to process last year SMS: $e');
     }
   }
 
@@ -133,36 +181,78 @@ class _SmsReviewScreenState extends State<SmsReviewScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       color: Theme.of(context).colorScheme.surface,
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${_parsedTransactions.length} Parsed Transactions',
-                  style: Theme.of(context).textTheme.titleMedium,
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${_parsedTransactions.length} Parsed Transactions',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      'From ${_recentSms.length} SMS messages',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ),
-                Text(
-                  'From ${_recentSms.length} SMS messages',
-                  style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (_parsedTransactions.isNotEmpty)
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: _selectAll,
+                      child: const Text('Select All'),
+                    ),
+                    TextButton(
+                      onPressed: _clearSelection,
+                      child: const Text('Clear'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Historical SMS processing buttons
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ElevatedButton.icon(
+                  onPressed: _processNewSms,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('New SMS'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  onPressed: _processLastYearSms,
+                  icon: const Icon(Icons.history, size: 16),
+                  label: const Text('Last Year'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  onPressed: _processAllHistoricalSms,
+                  icon: const Icon(Icons.all_inclusive, size: 16),
+                  label: const Text('All History'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                  ),
                 ),
               ],
             ),
           ),
-          if (_parsedTransactions.isNotEmpty)
-            Row(
-              children: [
-                TextButton(
-                  onPressed: _selectAll,
-                  child: const Text('Select All'),
-                ),
-                TextButton(
-                  onPressed: _clearSelection,
-                  child: const Text('Clear'),
-                ),
-              ],
-            ),
         ],
       ),
     );
