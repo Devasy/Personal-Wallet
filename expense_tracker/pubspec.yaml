@@ -19,7 +19,7 @@ dependencies:
   path: ^1.9.0
   
   # Charts
-  fl_chart: ^1.0.0
+  fl_chart: ^1.1.0
   
   # Navigation
   go_router: ^16.2.0
