@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/settings_provider.dart';
-import '../providers/account_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/providers/settings_provider.dart';
+import '../core/providers/account_provider.dart';
 import '../services/csv_import_service.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_tile.dart';
@@ -11,51 +11,41 @@ import '../models/currency.dart';
 import 'sms_settings_screen.dart';
 import 'animation_demo_screen.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<SettingsProvider>(context, listen: false).loadSettings();
-    });
-  }
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final settingsAsync = ref.watch(settingsNotifierProvider);
+    
     return Scaffold(
       appBar: AppBar(title: const Text('Settings'), centerTitle: true),
-      body: Consumer2<SettingsProvider, AccountProvider>(
-        builder: (context, settingsProvider, accountProvider, child) {
-          if (settingsProvider.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (settingsProvider.error != null) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error, size: 64, color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text(settingsProvider.error!),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => settingsProvider.loadSettings(),
-                    child: const Text('Retry'),
-                  ),
-                ],
+      body: settingsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stack) => Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error, size: 64, color: Colors.red),
+              const SizedBox(height: 16),
+              Text('Error: $error'),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => ref.invalidate(settingsNotifierProvider),
+                child: const Text('Retry'),
               ),
-            );
-          }
-
-          final settings = settingsProvider.settings;
+            ],
+          ),
+        ),
+        data: (settings) {
+          // Get settings notifier for updates
+          final settingsNotifier = ref.read(settingsNotifierProvider.notifier);
 
           return ListView(
             children: [
@@ -90,7 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }).toList(),
                     onChanged: (value) {
                       if (value != null) {
-                        settingsProvider.setDefaultCsvFormat(value);
+                        settingsNotifier.updateSetting('defaultCsvFormat', value);
                       }
                     },
                   ),
@@ -100,14 +90,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: 'Automatically import detected files',
                     value: settings.autoImportEnabled,
                     onChanged: (value) =>
-                        settingsProvider.setAutoImportEnabled(value),
+                        settingsNotifier.updateSetting('autoImportEnabled', value),
                   ),
                   SettingsSwitchTile(
                     leading: const Icon(Icons.notifications),
                     title: 'Import Notifications',
                     subtitle: 'Show notifications for import operations',
                     value: settings.importNotificationsEnabled,
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'importNotificationsEnabled',
                       value,
                     ),
@@ -132,7 +122,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: 'Parse bank SMS for transactions',
                     value: settings.smsParsingEnabled,
                     onChanged: (value) =>
-                        settingsProvider.setSmsParsingEnabled(value),
+                        settingsNotifier.updateSetting('smsParsingEnabled', value),
                   ),
                   SettingsSwitchTile(
                     leading: const Icon(Icons.auto_fix_high),
@@ -141,7 +131,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     value: settings.autoCreateTransactions,
                     enabled: settings.smsParsingEnabled,
                     onChanged: (value) =>
-                        settingsProvider.setAutoCreateTransactions(value),
+                        settingsNotifier.updateSetting('autoCreateTransactions', value),
                   ),
                   SettingsSliderTile(
                     leading: const Icon(Icons.timer),
@@ -153,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     divisions: 23,
                     enabled: settings.smsParsingEnabled,
                     valueFormatter: (value) => '${value.toInt()} min',
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'smsCheckFrequencyMinutes',
                       value.toInt(),
                     ),
@@ -177,7 +167,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                     onChanged: (value) {
                       if (value != null) {
-                        settingsProvider.setThemeMode(value);
+                        settingsNotifier.setThemeMode(value);
                       }
                     },
                   ),
@@ -198,8 +188,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (value != null) {
                         final currency = SupportedCurrencies.findByCode(value);
                         if (currency != null) {
-                          settingsProvider.setCurrencyCode(value);
-                          settingsProvider.setCurrencySymbol(currency.symbol);
+                          settingsNotifier.setCurrencyCode(value);
+                          settingsNotifier.setCurrencySymbol(currency.symbol);
                         }
                       }
                     },
@@ -225,7 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                     onChanged: (value) {
                       if (value != null) {
-                        settingsProvider.setDateFormat(value);
+                        settingsNotifier.setDateFormat(value);
                       }
                     },
                   ),
@@ -234,7 +224,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: '24 Hour Format',
                     subtitle: 'Use 24-hour time format',
                     value: settings.use24HourFormat,
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'use24HourFormat',
                       value,
                     ),
@@ -246,29 +236,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsSection(
                 title: 'Accounts',
                 children: [
-                  SettingsDropdownTile<String?>(
-                    leading: const Icon(Icons.account_balance_wallet),
-                    title: 'Default Account',
-                    subtitle: 'Account for new transactions',
-                    value: settings.defaultAccountId,
-                    items: [
-                      const DropdownMenuItem(value: null, child: Text('None')),
-                      ...accountProvider.accounts.map((account) {
-                        return DropdownMenuItem(
-                          value: account.id,
-                          child: Text(account.name),
-                        );
-                      }),
-                    ],
-                    onChanged: (value) =>
-                        settingsProvider.setDefaultAccount(value),
-                  ),
+                  // Get accounts for dropdown
+                  ...() {
+                    final accountsAsync = ref.watch(accountNotifierProvider);
+                    return accountsAsync.maybeWhen(
+                      data: (accounts) => [
+                        SettingsDropdownTile<String?>(
+                          leading: const Icon(Icons.account_balance_wallet),
+                          title: 'Default Account',
+                          subtitle: 'Account for new transactions',
+                          value: settings.defaultAccountId,
+                          items: [
+                            const DropdownMenuItem(
+                              value: null,
+                              child: Text('None'),
+                            ),
+                            ...accounts.map((account) {
+                              return DropdownMenuItem(
+                                value: account.id,
+                                child: Text(account.name),
+                              );
+                            }),
+                          ],
+                          onChanged: (value) =>
+                              settingsNotifier.updateSetting('defaultAccountId', value),
+                        ),
+                      ],
+                      orElse: () => [],
+                    );
+                  }(),
                   SettingsSwitchTile(
                     leading: const Icon(Icons.visibility),
                     title: 'Show Account Balances',
                     subtitle: 'Display balances on account cards',
                     value: settings.showAccountBalances,
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'showAccountBalances',
                       value,
                     ),
@@ -278,7 +280,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: 'Group Accounts by Type',
                     subtitle: 'Group accounts by their type',
                     value: settings.groupAccountsByType,
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'groupAccountsByType',
                       value,
                     ),
@@ -295,7 +297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: 'Low Balance Alerts',
                     subtitle: 'Notify when account balance is low',
                     value: settings.lowBalanceAlertsEnabled,
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'lowBalanceAlertsEnabled',
                       value,
                     ),
@@ -311,7 +313,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     enabled: settings.lowBalanceAlertsEnabled,
                     valueFormatter: (value) =>
                         '${settings.currencySymbol}${value.toInt()}',
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'lowBalanceThreshold',
                       value,
                     ),
@@ -321,7 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: 'Transaction Alerts',
                     subtitle: 'Notify for new transactions',
                     value: settings.transactionAlertsEnabled,
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'transactionAlertsEnabled',
                       value,
                     ),
@@ -353,7 +355,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: 'Automatically backup data',
                     value: settings.enableBackups,
                     onChanged: (value) =>
-                        settingsProvider.updateSetting('enableBackups', value),
+                        settingsNotifier.updateSetting('enableBackups', value),
                   ),
                   SettingsDropdownTile<String>(
                     leading: const Icon(Icons.schedule),
@@ -372,7 +374,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                     onChanged: (value) {
                       if (value != null) {
-                        settingsProvider.updateSetting(
+                        settingsNotifier.updateSetting(
                           'backupFrequency',
                           value,
                         );
@@ -388,7 +390,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     max: 200,
                     divisions: 19,
                     valueFormatter: (value) => value.toInt().toString(),
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'maxTransactionsPerPage',
                       value.toInt(),
                     ),
@@ -398,7 +400,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: 'Enable Analytics',
                     subtitle: 'Collect usage analytics to improve app',
                     value: settings.enableAnalytics,
-                    onChanged: (value) => settingsProvider.updateSetting(
+                    onChanged: (value) => settingsNotifier.updateSetting(
                       'enableAnalytics',
                       value,
                     ),
@@ -409,7 +411,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: 'Enable debug logging and features',
                     value: settings.debugMode,
                     onChanged: (value) =>
-                        settingsProvider.updateSetting('debugMode', value),
+                        settingsNotifier.updateSetting('debugMode', value),
                   ),
                 ],
               ),
@@ -475,20 +477,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: () async {
               Navigator.of(context).pop();
               final scaffoldMessenger = ScaffoldMessenger.of(context);
-              final success = await Provider.of<SettingsProvider>(
-                context,
-                listen: false,
-              ).resetSettings();
+              final settingsNotifier = ref.read(settingsNotifierProvider.notifier);
+              await settingsNotifier.resetSettings();
 
               if (mounted) {
                 scaffoldMessenger.showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      success
-                          ? 'Settings reset successfully'
-                          : 'Failed to reset settings',
-                    ),
-                    backgroundColor: success ? Colors.green : Colors.red,
+                  const SnackBar(
+                    content: Text('Settings reset successfully'),
+                    backgroundColor: Colors.green,
                   ),
                 );
               }

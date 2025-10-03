@@ -1,47 +1,33 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:provider/provider.dart' as provider_pkg;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
-import '../providers/account_provider.dart';
-import '../providers/transaction_provider.dart';
+import '../core/providers/account_provider.dart';
+import '../providers/transaction_provider.dart' as old_provider;
 import '../models/account.dart';
 import '../models/transaction.dart';
 import '../utils/app_utils.dart';
 import '../widgets/add_expense_modal.dart';
 import '../widgets/csv_export_widget.dart';
 import '../widgets/smart_animated_fab.dart';
+import '../core/presentation/widgets/async_value_widget.dart';
 import 'expense_screen.dart';
 
-class AccountsScreen extends StatefulWidget {
+class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
 
   @override
-  State<AccountsScreen> createState() => _AccountsScreenState();
+  ConsumerState<AccountsScreen> createState() => _AccountsScreenState();
 }
 
-class _AccountsScreenState extends State<AccountsScreen> {
+class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   final ScrollController _scrollController = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadAccounts();
-    });
-  }
 
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
-  }
-
-  void _loadAccounts() {
-    final accountProvider = Provider.of<AccountProvider>(
-      context,
-      listen: false,
-    );
-    accountProvider.loadAccounts();
   }
 
   @override
@@ -83,31 +69,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
           ),
         ],
       ),
-      body: Consumer2<AccountProvider, TransactionProvider>(
-        builder: (context, accountProvider, transactionProvider, child) {
-          if (accountProvider.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (accountProvider.error != null) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error, size: 64, color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text(accountProvider.error!),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _loadAccounts,
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          final accounts = accountProvider.accounts;
+      body: AsyncValueWidget<List<Account>>(
+        value: ref.watch(accountNotifierProvider),
+        data: (accounts) {
+          // Get net worth synchronously from provider
+          final netWorthAsync = ref.watch(netWorthProvider);
+          final netWorth = netWorthAsync.when(
+            data: (value) => value,
+            loading: () => 0.0,
+            error: (_, __) => 0.0,
+          );
 
           if (accounts.isEmpty) {
             return Center(
@@ -145,7 +116,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
           }
 
           return RefreshIndicator(
-            onRefresh: () async => _loadAccounts(),
+            onRefresh: () async {
+              ref.invalidate(accountNotifierProvider);
+            },
             child: Column(
               children: [
                 // Total Balance Card
@@ -182,9 +155,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              AppUtils.formatCurrency(
-                                accountProvider.totalBalance,
-                              ),
+                              AppUtils.formatCurrency(netWorth),
                               style: Theme.of(context).textTheme.headlineMedium
                                   ?.copyWith(
                                     color: Theme.of(
@@ -213,7 +184,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     itemCount: accounts.length,
                     itemBuilder: (context, index) {
                       final account = accounts[index];
-                      return _buildAccountCard(account, transactionProvider);
+                      return _buildAccountCard(account);
                     },
                   ),
                 ),
@@ -232,10 +203,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  Widget _buildAccountCard(
-    Account account,
-    TransactionProvider transactionProvider,
-  ) {
+  Widget _buildAccountCard(Account account) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
@@ -449,14 +417,20 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _performCleanup() async {
-    final accountProvider = Provider.of<AccountProvider>(
-      context,
-      listen: false,
-    );
-
+    // TODO: Add removeDuplicateAccounts method to AccountNotifier
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cleanup feature coming soon with Riverpod migration'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    }
+    // TODO: Implement removeDuplicateAccounts in AccountNotifier
+    /*
+    final accountNotifier = ref.read(accountNotifierProvider.notifier);
     try {
-      await accountProvider.removeDuplicateAccounts();
-
+      await accountNotifier.removeDuplicateAccounts();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -475,6 +449,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         );
       }
     }
+    */
   }
 
   void _showAddAccountDialog() {
@@ -501,14 +476,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _toggleAccountStatus(Account account) async {
-    final accountProvider = Provider.of<AccountProvider>(
-      context,
-      listen: false,
-    );
+    final accountNotifier = ref.read(accountNotifierProvider.notifier);
 
     try {
       final updatedAccount = account.copyWith(isActive: !account.isActive);
-      await accountProvider.updateAccount(updatedAccount);
+      await accountNotifier.updateAccount(updatedAccount);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -532,11 +504,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _showDeleteAccountDialog(Account account) async {
-    // Get providers before any async operations
-    final accountProvider = Provider.of<AccountProvider>(
-      context,
-      listen: false,
-    );
+    // Get notifier before any async operations
+    final accountNotifier = ref.read(accountNotifierProvider.notifier);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
 
     final confirmed = await showDialog<bool>(
@@ -562,7 +531,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
     if (confirmed == true) {
       try {
-        await accountProvider.deleteAccount(account.id);
+        await accountNotifier.deleteAccount(account.id);
 
         if (mounted) {
           scaffoldMessenger.showSnackBar(
@@ -584,16 +553,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
 }
 
 // Add Account Dialog
-class _AddAccountDialog extends StatefulWidget {
+class _AddAccountDialog extends ConsumerStatefulWidget {
   final Account? account;
 
   const _AddAccountDialog({this.account});
 
   @override
-  State<_AddAccountDialog> createState() => _AddAccountDialogState();
+  ConsumerState<_AddAccountDialog> createState() => _AddAccountDialogState();
 }
 
-class _AddAccountDialogState extends State<_AddAccountDialog> {
+class _AddAccountDialogState extends ConsumerState<_AddAccountDialog> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _balanceController = TextEditingController();
@@ -814,17 +783,14 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
       _isLoading = true;
     });
 
-    final accountProvider = Provider.of<AccountProvider>(
-      context,
-      listen: false,
-    );
+    final accountNotifier = ref.read(accountNotifierProvider.notifier);
 
     try {
       final balance = double.parse(_balanceController.text);
 
       if (widget.account == null) {
         // Add new account
-        await accountProvider.addAccount(
+        await accountNotifier.addAccount(
           name: _nameController.text.trim(),
           type: _selectedType,
           initialBalance: balance,
@@ -843,7 +809,7 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
           isDebt: _isDebt,
         );
 
-        await accountProvider.updateAccount(updatedAccount);
+        await accountNotifier.updateAccount(updatedAccount);
       }
 
       if (mounted) {
@@ -898,7 +864,7 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final transactionProvider = Provider.of<TransactionProvider>(
+      final transactionProvider = provider_pkg.Provider.of<old_provider.TransactionProvider>(
         context,
         listen: false,
       );
