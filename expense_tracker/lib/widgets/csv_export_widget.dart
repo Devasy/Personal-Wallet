@@ -6,7 +6,6 @@ import '../services/csv_export_service.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/account_provider.dart';
 import '../models/transaction.dart';
-import '../models/account.dart';
 
 class CSVExportWidget extends StatefulWidget {
   const CSVExportWidget({super.key});

@@ -72,7 +72,7 @@ class CSVExportService {
         transaction.isDebit ? 'Debit' : 'Credit',
         transaction.amount,
         transaction.description,
-        transaction.category ?? 'Unknown',
+        transaction.category,
         transaction.forWhom ?? '',
         '', // Balance - will be calculated separately if needed
         '', // Is_Closed - not implemented yet

@@ -1,4 +1,5 @@
 import '../models/sms_message.dart' as app_models;
+import '../utils/logger.dart';
 import '../models/parsed_transaction.dart';
 import '../models/transaction.dart';
 import '../models/bank_sms_pattern.dart';
@@ -71,6 +72,40 @@ class SmsService {
     }
   }
 
+  /// Process ALL SMS messages (including historical ones) and extract transactions
+  Future<List<ParsedTransaction>> processAllSmsMessages({
+    int? limit,
+    int? daysBack,
+  }) async {
+    final isReady = await _isServiceReady();
+    if (!isReady) {
+      return [];
+    }
+
+    try {
+      // Read all SMS messages (or filtered by parameters)
+      final messages = await _getRecentBankSms(
+        limit: limit,
+        daysBack: daysBack,
+      );
+
+      // Parse transactions from SMS
+      final parsedTransactions = _parserService.parseSmsMessages(messages);
+
+      // Filter based on settings
+      final filteredTransactions = await _filterTransactions(
+        parsedTransactions,
+      );
+
+      // Update last processed time to now (since we've processed everything)
+      await _settingsService.setLastSmsProcessedTime(DateTime.now());
+
+      return filteredTransactions;
+    } catch (e) {
+      return [];
+    }
+  }
+
   /// Process new SMS messages and auto-create transactions if enabled
   Future<int> processNewSmsAndAutoCreate(
     Function(Transaction) addTransaction,
@@ -119,13 +154,16 @@ class SmsService {
   }
 
   /// Get recent bank SMS messages for review
-  Future<List<app_models.SmsMessage>> getRecentBankSms({int? limit}) async {
+  Future<List<app_models.SmsMessage>> getRecentBankSms({
+    int? limit,
+    int? daysBack,
+  }) async {
     final isReady = await _isServiceReady();
     if (!isReady) {
       return [];
     }
 
-    return await _getRecentBankSms(limit: limit);
+    return await _getRecentBankSms(limit: limit, daysBack: daysBack);
   }
 
   /// Parse specific SMS messages for testing/review
@@ -184,6 +222,13 @@ class SmsService {
   /// Update SMS settings
   Future<void> updateSettings(Map<String, dynamic> settings) async {
     await _settingsService.importSettings(settings);
+  }
+
+  /// Reset last processed time to allow reprocessing all historical messages
+  Future<void> resetLastProcessedTime() async {
+    await _settingsService.setLastSmsProcessedTime(
+      DateTime.fromMillisecondsSinceEpoch(0), // Reset to epoch
+    );
   }
 
   // Private helper methods
@@ -372,19 +417,34 @@ class SmsService {
       await _query.querySms(kinds: [SmsQueryKind.inbox], count: 1);
       return true;
     } catch (e) {
-      print('SMS reading not supported: $e');
+      AppLogger.debug('SMS reading not supported: $e');
       return false;
     }
   }
 
   /// Get recent bank-related SMS messages
-  Future<List<app_models.SmsMessage>> _getRecentBankSms({int? limit}) async {
+  Future<List<app_models.SmsMessage>> _getRecentBankSms({
+    int? limit,
+    int? daysBack,
+  }) async {
     try {
       if (!await _permissionService.hasPermission()) {
         return [];
       }
 
-      List<SmsMessage> allMessages = await _query.getAllSms;
+      List<SmsMessage> allMessages;
+
+      if (daysBack != null) {
+        // Filter by date range if specified
+        final startDate = DateTime.now().subtract(Duration(days: daysBack));
+        allMessages = await _query.getAllSms;
+        allMessages = allMessages.where((sms) {
+          return sms.date != null && sms.date!.isAfter(startDate);
+        }).toList();
+      } else {
+        // Get all SMS messages without date filtering
+        allMessages = await _query.getAllSms;
+      }
 
       // Filter to get only the most recent messages if limit is specified
       if (limit != null && allMessages.length > limit) {
@@ -397,7 +457,7 @@ class SmsService {
 
       return _filterBankSms(convertedMessages);
     } catch (e) {
-      print('Error reading recent bank SMS messages: $e');
+      AppLogger.debug('Error reading recent bank SMS messages: $e');
       return [];
     }
   }
