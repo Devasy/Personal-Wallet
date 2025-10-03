@@ -4,7 +4,6 @@ import '../models/account.dart';
 import '../widgets/enhanced_transaction_list_item.dart';
 import '../widgets/enhanced_date_separator.dart';
 import '../widgets/enhanced_empty_transaction_state.dart';
-import '../core/animations/animations.dart';
 
 class EnhancedTransactionList extends StatelessWidget {
   final List<Transaction> transactions;
@@ -49,7 +48,15 @@ class EnhancedTransactionList extends StatelessWidget {
     return ListView.builder(
       controller: scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 16),
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       itemCount: transactions.length,
+      // Add cache extent for better performance
+      cacheExtent: 100,
+      // Add repaint boundary for performance
+      addAutomaticKeepAlives: true,
+      addRepaintBoundaries: true,
       itemBuilder: (context, index) {
         final transaction = transactions[index];
         final account = accounts.firstWhere(
@@ -99,7 +106,15 @@ class EnhancedTransactionList extends StatelessWidget {
 
     return ListView.builder(
       controller: scrollController,
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       itemCount: _calculateItemCount(groupedTransactions),
+      // Add cache extent for better performance
+      cacheExtent: 100,
+      // Add repaint boundaries for performance
+      addAutomaticKeepAlives: true,
+      addRepaintBoundaries: true,
       itemBuilder: (context, index) {
         return _buildGroupedItem(context, groupedTransactions, index);
       },

@@ -96,21 +96,30 @@ class _SmartAnimatedFABState extends State<SmartAnimatedFAB>
     final scrollOffset = widget.scrollController!.offset;
     final scrollDelta = scrollOffset - _lastScrollOffset;
 
-    // Determine if we should expand or collapse
+    // Use velocity-based detection for smoother transitions
+    // Only update if scroll delta is significant to avoid jitter
+    if (scrollDelta.abs() < 5) {
+      _lastScrollOffset = scrollOffset;
+      return;
+    }
+
+    // Determine if we should expand or collapse based on scroll position and direction
     bool shouldExpand;
 
     if (scrollOffset <= widget.expandThreshold) {
       // Near top, always expand
       shouldExpand = true;
-    } else if (scrollOffset >= widget.collapseThreshold) {
-      // Past collapse threshold, check scroll direction
-      shouldExpand = scrollDelta < 0; // Expanding when scrolling up
+    } else if (scrollOffset < widget.collapseThreshold) {
+      // In the middle zone, use direction
+      shouldExpand = scrollDelta < 0; // Expand when scrolling up
     } else {
-      // In between, maintain current state unless direction is clear
-      if (scrollDelta.abs() > 10) {
-        shouldExpand = scrollDelta < 0;
+      // Far down, check direction with hysteresis
+      if (scrollDelta < -10) {
+        shouldExpand = true; // Scrolling up significantly
+      } else if (scrollDelta > 10) {
+        shouldExpand = false; // Scrolling down significantly
       } else {
-        shouldExpand = _isExpanded;
+        shouldExpand = _isExpanded; // Maintain state for small movements
       }
     }
 
@@ -143,43 +152,35 @@ class _SmartAnimatedFABState extends State<SmartAnimatedFAB>
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _expandController,
+      animation: _expandAnimation,
       builder: (context, child) {
-        final isExpanded = _expandAnimation.value > 0.5;
+        // Smoothly transition between extended and compact states
+        // This approach prevents the "jump" by animating the width
+        final showLabel = _expandAnimation.value > 0.3;
 
-        return AnimatedContainer(
-          duration: widget.animationDuration,
-          curve: AppCurves.emphasized,
-          child: isExpanded ? _buildExtendedFAB() : _buildCompactFAB(),
+        return FloatingActionButton.extended(
+          heroTag: widget.heroTag ?? AppAnimations.fabHeroTag,
+          onPressed: _handleTap,
+          backgroundColor: widget.backgroundColor,
+          foregroundColor: widget.foregroundColor,
+          elevation: widget.elevation,
+          icon: widget.icon,
+          label: AnimatedSize(
+            duration: widget.animationDuration,
+            curve: AppCurves.emphasized,
+            alignment: Alignment.centerLeft,
+            child: showLabel
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 8.0),
+                    child: FadeTransition(
+                      opacity: _expandAnimation,
+                      child: Text(widget.label),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         );
       },
-    );
-  }
-
-  Widget _buildExtendedFAB() {
-    return FloatingActionButton.extended(
-      heroTag: widget.heroTag ?? AppAnimations.fabHeroTag,
-      onPressed: _handleTap,
-      backgroundColor: widget.backgroundColor,
-      foregroundColor: widget.foregroundColor,
-      elevation: widget.elevation,
-      icon: widget.icon,
-      label: AnimatedOpacity(
-        opacity: _expandAnimation.value,
-        duration: AppAnimations.fast,
-        child: Text(widget.label),
-      ),
-    );
-  }
-
-  Widget _buildCompactFAB() {
-    return FloatingActionButton(
-      heroTag: widget.heroTag ?? AppAnimations.fabHeroTag,
-      onPressed: _handleTap,
-      backgroundColor: widget.backgroundColor,
-      foregroundColor: widget.foregroundColor,
-      elevation: widget.elevation,
-      child: widget.icon,
     );
   }
 }
@@ -340,29 +341,30 @@ class _AdaptiveFABState extends State<AdaptiveFAB>
     return AnimatedBuilder(
       animation: _animation,
       builder: (context, child) {
-        return AnimatedSwitcher(
-          duration: AppAnimations.normal,
-          transitionBuilder: (child, animation) {
-            return ScaleTransition(scale: animation, child: child);
-          },
-          child: isExpanded
-              ? FloatingActionButton.extended(
-                  key: const ValueKey('extended'),
-                  heroTag: widget.heroTag ?? AppAnimations.fabHeroTag,
-                  onPressed: widget.onPressed,
-                  backgroundColor: widget.backgroundColor,
-                  foregroundColor: widget.foregroundColor,
-                  icon: widget.icon,
-                  label: Text(widget.label),
-                )
-              : FloatingActionButton(
-                  key: const ValueKey('compact'),
-                  heroTag: widget.heroTag ?? AppAnimations.fabHeroTag,
-                  onPressed: widget.onPressed,
-                  backgroundColor: widget.backgroundColor,
-                  foregroundColor: widget.foregroundColor,
-                  child: widget.icon,
-                ),
+        // Smoothly transition between extended and compact states
+        // This approach prevents the "jump" by animating the width
+        final showLabel = isExpanded && _animation.value > 0.3;
+
+        return FloatingActionButton.extended(
+          heroTag: widget.heroTag ?? AppAnimations.fabHeroTag,
+          onPressed: widget.onPressed,
+          backgroundColor: widget.backgroundColor,
+          foregroundColor: widget.foregroundColor,
+          icon: widget.icon,
+          label: AnimatedSize(
+            duration: AppAnimations.normal,
+            curve: AppCurves.emphasized,
+            alignment: Alignment.centerLeft,
+            child: showLabel
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 8.0),
+                    child: FadeTransition(
+                      opacity: _animation,
+                      child: Text(widget.label),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         );
       },
     );
