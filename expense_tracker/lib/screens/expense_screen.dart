@@ -8,6 +8,10 @@ import '../widgets/add_expense_modal.dart';
 import '../widgets/transaction_summary_card.dart';
 import '../widgets/enhanced_transaction_list.dart';
 import '../widgets/empty_transaction_state.dart';
+import '../widgets/csv_import_widget.dart';
+import '../widgets/csv_export_widget.dart';
+import '../widgets/delete_transaction_dialog.dart';
+import '../widgets/smart_animated_fab.dart';
 
 class ExpenseScreen extends StatefulWidget {
   final String? accountId;
@@ -22,6 +26,7 @@ class ExpenseScreen extends StatefulWidget {
 class _ExpenseScreenState extends State<ExpenseScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final ScrollController _scrollController = ScrollController();
   List<Transaction> _filteredTransactions = [];
   String _searchQuery = '';
   bool _isSearching = false;
@@ -40,6 +45,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -140,6 +146,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 case 'sample_data':
                   _loadSampleData();
                   break;
+                case 'settings':
+                  Navigator.pushNamed(context, '/settings');
+                  break;
               }
             },
             itemBuilder: (context) => [
@@ -170,6 +179,16 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     Icon(Icons.data_usage),
                     SizedBox(width: 8),
                     Text('Load Sample Data'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'settings',
+                child: Row(
+                  children: [
+                    Icon(Icons.settings),
+                    SizedBox(width: 8),
+                    Text('Settings'),
                   ],
                 ),
               ),
@@ -228,6 +247,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     : RefreshIndicator(
                         onRefresh: () async => _loadTransactions(),
                         child: EnhancedTransactionList(
+                          scrollController: _scrollController,
                           transactions: _filteredTransactions,
                           accounts: accountProvider.accounts,
                           onTransactionTap: _showTransactionDetails,
@@ -240,10 +260,12 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: "expense_fab",
+      floatingActionButton: SmartAnimatedFAB(
+        scrollController: _scrollController,
         onPressed: _navigateToAddTransaction,
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: 'Add Expense',
+        heroTag: "expense_fab",
       ),
     );
   }
@@ -280,18 +302,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   void _showImportDialog() {
     showDialog(
       context: context,
-      builder: (context) => const AlertDialog(
-        title: Text('Import Transactions'),
-        content: Text('Import functionality coming soon!'),
-      ),
-    );
+      builder: (context) => const CSVImportWidget(),
+    ).then((_) {
+      _loadTransactions();
+    });
   }
 
   void _showExportDialog() {
-    // TODO: Implement export functionality
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Export functionality coming soon!')),
-    );
+    showDialog(context: context, builder: (context) => const CSVExportWidget());
   }
 
   void _showTransactionDetails(Transaction transaction) {
@@ -307,57 +325,47 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => const AddExpenseModal(),
-    ).then((_) {
-      _loadTransactions();
+      builder: (context) => AddExpenseModal(transactionToEdit: transaction),
+    ).then((result) {
+      if (result == true) {
+        _loadTransactions();
+      }
     });
   }
 
   void _deleteTransaction(Transaction transaction) {
-    showDialog(
+    DeleteTransactionDialog.show(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Transaction'),
-        content: Text(
-          'Are you sure you want to delete "${transaction.description}"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.of(context).pop();
+      transaction: transaction,
+      onConfirm: () async {
+        try {
+          final transactionProvider = Provider.of<TransactionProvider>(
+            context,
+            listen: false,
+          );
 
-              final transactionProvider = Provider.of<TransactionProvider>(
-                context,
-                listen: false,
-              );
+          await transactionProvider.deleteTransaction(transaction.id);
+          _loadTransactions();
 
-              try {
-                await transactionProvider.deleteTransaction(transaction.id);
-                _loadTransactions();
-
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Transaction deleted successfully'),
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to delete transaction: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Transaction deleted successfully'),
+                backgroundColor: Colors.green,
+              ),
+            );
+          }
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Failed to delete transaction: $e'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      },
     );
   }
 }
