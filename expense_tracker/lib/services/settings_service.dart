@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/app_settings.dart';
+import '../utils/logger.dart';
 
 class SettingsService {
   static const String _settingsKey = 'app_settings';
@@ -17,7 +18,7 @@ class SettingsService {
       }
     } catch (e) {
       // If there's an error loading settings, return defaults
-      print('Error loading settings: $e');
+      AppLogger.error('Error loading settings: $e');
     }
 
     // Return default settings if none found or error occurred
@@ -31,7 +32,7 @@ class SettingsService {
       final settingsJson = jsonEncode(settings.toJson());
       return await prefs.setString(_settingsKey, settingsJson);
     } catch (e) {
-      print('Error saving settings: $e');
+      AppLogger.error('Error saving settings: $e');
       return false;
     }
   }
@@ -42,7 +43,7 @@ class SettingsService {
       final prefs = await SharedPreferences.getInstance();
       return await prefs.remove(_settingsKey);
     } catch (e) {
-      print('Error resetting settings: $e');
+      AppLogger.error('Error resetting settings: $e');
       return false;
     }
   }
@@ -185,7 +186,7 @@ class SettingsService {
 
       return await saveSettings(updatedSettings);
     } catch (e) {
-      print('Error updating setting $key: $e');
+      AppLogger.error('Error updating setting $key: $e');
       return false;
     }
   }

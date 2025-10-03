@@ -9,6 +9,7 @@ import '../models/transaction.dart';
 import '../utils/app_utils.dart';
 import '../widgets/add_expense_modal.dart';
 import '../widgets/csv_export_widget.dart';
+import '../widgets/smart_animated_fab.dart';
 import 'expense_screen.dart';
 
 class AccountsScreen extends StatefulWidget {
@@ -19,12 +20,20 @@ class AccountsScreen extends StatefulWidget {
 }
 
 class _AccountsScreenState extends State<AccountsScreen> {
+  final ScrollController _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadAccounts();
     });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   void _loadAccounts() {
@@ -199,6 +208,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 // Accounts List
                 Expanded(
                   child: ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: accounts.length,
                     itemBuilder: (context, index) {
@@ -212,10 +222,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: "accounts_fab",
+      floatingActionButton: SmartAnimatedFAB(
+        scrollController: _scrollController,
         onPressed: () => _showAddAccountDialog(),
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: 'Add Account',
+        heroTag: "accounts_fab",
       ),
     );
   }
@@ -520,6 +532,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _showDeleteAccountDialog(Account account) async {
+    // Get providers before any async operations
+    final accountProvider = Provider.of<AccountProvider>(
+      context,
+      listen: false,
+    );
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -542,12 +561,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
 
     if (confirmed == true) {
-      final accountProvider = Provider.of<AccountProvider>(
-        context,
-        listen: false,
-      );
-      final scaffoldMessenger = ScaffoldMessenger.of(context);
-
       try {
         await accountProvider.deleteAccount(account.id);
 
@@ -558,7 +571,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          scaffoldMessenger.showSnackBar(
             SnackBar(
               content: Text('Failed to delete account: $e'),
               backgroundColor: Colors.red,

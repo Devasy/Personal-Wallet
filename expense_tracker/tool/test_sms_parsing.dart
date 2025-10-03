@@ -14,31 +14,10 @@ void main() {
     timestamp: DateTime.now(),
   );
 
-  print('Testing SMS Parsing with RBL Bank message:');
-  print('SMS Body: ${testSms.body}');
-  print('Sender: ${testSms.sender}');
-  print('');
+
 
   // Try to parse the SMS
   final parsed = smsParser.parseSmsMessage(testSms);
-
-  if (parsed != null) {
-    print('✅ SUCCESS! SMS was parsed successfully!');
-    print('Parsed Details:');
-    print('- Amount: ₹${parsed.amount}');
-    print('- Transaction Type: ${parsed.transactionType}');
-    print('- Bank Type: ${parsed.bankType}');
-    print('- Account Number: ${parsed.accountNumber}');
-    print('- Reference Number: ${parsed.referenceNumber}');
-    print('- Confidence: ${(parsed.confidence * 100).toStringAsFixed(1)}%');
-    print('- Requires Review: ${parsed.requiresReview}');
-    print('- Matched Patterns: ${parsed.matchedPatterns}');
-  } else {
-    print('❌ FAILED! SMS could not be parsed.');
-    print('This indicates that the parsing patterns need improvement.');
-  }
-
-  print('\n--- Testing Generic Parsing ---');
 
   // Test with another SMS format
   final testSms2 = SmsMessage(
@@ -49,18 +28,5 @@ void main() {
     timestamp: DateTime.now(),
   );
 
-  print('Testing with second SMS format:');
-  print('SMS Body: ${testSms2.body}');
-  print('Sender: ${testSms2.sender}');
-
   final parsed2 = smsParser.parseSmsMessage(testSms2);
-
-  if (parsed2 != null) {
-    print('✅ SUCCESS! Second SMS was also parsed!');
-    print('- Amount: ₹${parsed2.amount}');
-    print('- Transaction Type: ${parsed2.transactionType}');
-    print('- Bank Type: ${parsed2.bankType}');
-  } else {
-    print('❌ Second SMS parsing failed');
-  }
 }

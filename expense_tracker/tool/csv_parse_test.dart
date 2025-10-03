@@ -20,10 +20,6 @@ Future<void> main(List<String> args) async {
     accounts,
   );
 
-  print('Parsed transactions: ${txns.length}');
   if (txns.isNotEmpty) {
-    print(
-      'First: ${txns.first.description} | ${txns.first.category} | ${txns.first.amount}',
-    );
   }
 }

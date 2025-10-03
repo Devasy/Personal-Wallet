@@ -9,6 +9,7 @@ import '../widgets/csv_import_widget.dart';
 import '../widgets/csv_export_widget.dart';
 import '../models/currency.dart';
 import 'sms_settings_screen.dart';
+import 'animation_demo_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -328,6 +329,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
 
+              // Developer Settings
+              SettingsSection(
+                title: 'Developer',
+                children: [
+                  SettingsTile(
+                    leading: const Icon(Icons.animation),
+                    title: 'Animation Demo',
+                    subtitle: 'View enhanced animation examples',
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _showAnimationDemo(),
+                  ),
+                ],
+              ),
+
               // Advanced Settings
               SettingsSection(
                 title: 'Advanced',
@@ -429,6 +444,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(context: context, builder: (context) => const CSVExportWidget());
   }
 
+  void _showAnimationDemo() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AnimationDemoScreen()),
+    );
+  }
+
   void _navigateToSmsSettings() {
     Navigator.push(
       context,
@@ -452,13 +474,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TextButton(
             onPressed: () async {
               Navigator.of(context).pop();
+              final scaffoldMessenger = ScaffoldMessenger.of(context);
               final success = await Provider.of<SettingsProvider>(
                 context,
                 listen: false,
               ).resetSettings();
 
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                scaffoldMessenger.showSnackBar(
                   SnackBar(
                     content: Text(
                       success

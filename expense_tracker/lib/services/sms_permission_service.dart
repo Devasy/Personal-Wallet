@@ -1,4 +1,5 @@
 import 'package:permission_handler/permission_handler.dart';
+import '../utils/logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SmsPermissionService {
@@ -24,7 +25,7 @@ class SmsPermissionService {
 
       return granted;
     } catch (e) {
-      print('Error requesting SMS permission: $e');
+      AppLogger.debug('Error requesting SMS permission: $e');
       return false;
     }
   }
