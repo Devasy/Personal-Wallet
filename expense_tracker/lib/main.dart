@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:provider/provider.dart' as provider_pkg;
 import 'package:dynamic_color/dynamic_color.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/account_provider.dart';
@@ -17,7 +18,12 @@ import 'core/animations/animations.dart';
 import 'services/haptic/haptic_service.dart';
 
 void main() {
-  runApp(const PersonalWalletApp());
+  runApp(
+    // Wrap the app with ProviderScope for Riverpod
+    const ProviderScope(
+      child: PersonalWalletApp(),
+    ),
+  );
 }
 
 class PersonalWalletApp extends StatelessWidget {
@@ -25,14 +31,15 @@ class PersonalWalletApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
+    // Note: Still using old Provider for now, will migrate to Riverpod gradually
+    return provider_pkg.MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => TransactionProvider()),
-        ChangeNotifierProvider(create: (_) => AccountProvider()),
-        ChangeNotifierProvider(create: (_) => SettingsProvider()),
-        ChangeNotifierProxyProvider<SettingsProvider, CurrencyProvider>(
+        provider_pkg.ChangeNotifierProvider(create: (_) => TransactionProvider()),
+        provider_pkg.ChangeNotifierProvider(create: (_) => AccountProvider()),
+        provider_pkg.ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        provider_pkg.ChangeNotifierProxyProvider<SettingsProvider, CurrencyProvider>(
           create: (context) => CurrencyProvider(
-            Provider.of<SettingsProvider>(context, listen: false),
+            provider_pkg.Provider.of<SettingsProvider>(context, listen: false),
           ),
           update: (context, settingsProvider, currencyProvider) =>
               currencyProvider ?? CurrencyProvider(settingsProvider),
@@ -133,11 +140,11 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _setupProviderCallbacks() {
-    final accountProvider = Provider.of<AccountProvider>(
+    final accountProvider = provider_pkg.Provider.of<AccountProvider>(
       context,
       listen: false,
     );
-    final transactionProvider = Provider.of<TransactionProvider>(
+    final transactionProvider = provider_pkg.Provider.of<TransactionProvider>(
       context,
       listen: false,
     );
@@ -149,11 +156,11 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _loadInitialData() async {
-    final accountProvider = Provider.of<AccountProvider>(
+    final accountProvider = provider_pkg.Provider.of<AccountProvider>(
       context,
       listen: false,
     );
-    final transactionProvider = Provider.of<TransactionProvider>(
+    final transactionProvider = provider_pkg.Provider.of<TransactionProvider>(
       context,
       listen: false,
     );
@@ -169,7 +176,7 @@ class _MainScreenState extends State<MainScreen> {
     TransactionProvider transactionProvider,
   ) async {
     try {
-      final accountProvider = Provider.of<AccountProvider>(
+      final accountProvider = provider_pkg.Provider.of<AccountProvider>(
         context,
         listen: false,
       );
