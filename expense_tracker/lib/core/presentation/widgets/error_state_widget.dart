@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 /// A reusable error state widget that displays error information with retry option.
-/// 
+///
 /// This widget provides a consistent error UI throughout the app, showing:
 /// - An error icon
 /// - A user-friendly message
 /// - The actual error details
 /// - An optional retry button
-/// 
+///
 /// Example:
 /// ```dart
 /// ErrorStateWidget(error: 'Failed to load data')

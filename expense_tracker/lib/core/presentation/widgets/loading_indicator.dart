@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 /// A reusable loading indicator widget that can be used throughout the app.
-/// 
+///
 /// This widget displays a circular progress indicator with an optional message.
 /// Use this instead of creating CircularProgressIndicator instances everywhere.
-/// 
+///
 /// Example:
 /// ```dart
 /// LoadingIndicator()
@@ -15,11 +15,7 @@ class LoadingIndicator extends StatelessWidget {
   final String? message;
   final double? size;
 
-  const LoadingIndicator({
-    super.key,
-    this.message,
-    this.size,
-  });
+  const LoadingIndicator({super.key, this.message, this.size});
 
   @override
   Widget build(BuildContext context) {

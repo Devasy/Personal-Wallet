@@ -5,15 +5,15 @@ import 'loading_indicator.dart';
 import 'empty_state_widget.dart';
 
 /// A generic widget that handles AsyncValue states from Riverpod providers.
-/// 
+///
 /// This widget automatically handles loading, error, and data states,
 /// providing a consistent UX throughout the app. It can also handle
 /// empty data states with a custom empty widget.
-/// 
+///
 /// Example:
 /// ```dart
 /// final transactions = ref.watch(transactionNotifierProvider);
-/// 
+///
 /// AsyncValueWidget(
 ///   value: transactions,
 ///   data: (transactions) => ListView.builder(...),
@@ -27,19 +27,19 @@ import 'empty_state_widget.dart';
 class AsyncValueWidget<T> extends StatelessWidget {
   /// The AsyncValue to handle
   final AsyncValue<T> value;
-  
+
   /// Builder for the data state
   final Widget Function(T data) data;
-  
+
   /// Optional custom error widget builder
   final Widget Function(Object error, StackTrace stackTrace)? error;
-  
+
   /// Optional custom loading widget
   final Widget? loading;
-  
+
   /// Optional predicate to check if data is empty
   final bool Function(T data)? isEmpty;
-  
+
   /// Optional widget to show when data is empty
   final Widget? empty;
 

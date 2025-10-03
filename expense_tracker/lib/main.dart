@@ -7,6 +7,7 @@ import 'providers/account_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/currency_provider.dart';
 import 'screens/home_screen.dart';
+import 'screens/home_screen_riverpod.dart';
 import 'screens/expense_screen.dart';
 import 'screens/accounts_screen.dart';
 import 'screens/analytics_screen.dart';
@@ -20,9 +21,7 @@ import 'services/haptic/haptic_service.dart';
 void main() {
   runApp(
     // Wrap the app with ProviderScope for Riverpod
-    const ProviderScope(
-      child: PersonalWalletApp(),
-    ),
+    const ProviderScope(child: PersonalWalletApp()),
   );
 }
 
@@ -34,10 +33,15 @@ class PersonalWalletApp extends StatelessWidget {
     // Note: Still using old Provider for now, will migrate to Riverpod gradually
     return provider_pkg.MultiProvider(
       providers: [
-        provider_pkg.ChangeNotifierProvider(create: (_) => TransactionProvider()),
+        provider_pkg.ChangeNotifierProvider(
+          create: (_) => TransactionProvider(),
+        ),
         provider_pkg.ChangeNotifierProvider(create: (_) => AccountProvider()),
         provider_pkg.ChangeNotifierProvider(create: (_) => SettingsProvider()),
-        provider_pkg.ChangeNotifierProxyProvider<SettingsProvider, CurrencyProvider>(
+        provider_pkg.ChangeNotifierProxyProvider<
+          SettingsProvider,
+          CurrencyProvider
+        >(
           create: (context) => CurrencyProvider(
             provider_pkg.Provider.of<SettingsProvider>(context, listen: false),
           ),
@@ -104,6 +108,7 @@ class PersonalWalletApp extends StatelessWidget {
               '/settings': (context) => const SettingsScreen(),
               '/sms-settings': (context) => const SmsSettingsScreen(),
               '/sms-review': (context) => const SmsReviewScreen(),
+              '/home-riverpod': (context) => const HomeScreenRiverpod(), // New Riverpod screen for testing
             },
           );
         },

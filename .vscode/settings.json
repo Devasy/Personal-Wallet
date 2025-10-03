@@ -1,0 +1,7 @@
+{
+    "github.copilot.enable": {
+        "python": true,
+        "dart": true,
+        "yaml": true
+    }
+}

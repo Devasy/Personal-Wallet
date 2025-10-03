@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 /// A reusable empty state widget that displays when there's no data to show.
-/// 
+///
 /// This widget provides a consistent empty state UI throughout the app, showing:
 /// - An icon representing the empty state
 /// - A title message
 /// - An optional subtitle with more details
 /// - An optional action button (e.g., "Add First Item")
-/// 
+///
 /// Example:
 /// ```dart
 /// EmptyStateWidget(
@@ -15,7 +15,7 @@ import 'package:flutter/material.dart';
 ///   title: 'No transactions yet',
 ///   subtitle: 'Add your first transaction to get started',
 /// )
-/// 
+///
 /// EmptyStateWidget(
 ///   icon: Icons.account_balance_wallet,
 ///   title: 'No accounts',
@@ -49,11 +49,7 @@ class EmptyStateWidget extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 80,
-              color: Theme.of(context).colorScheme.outline,
-            ),
+            Icon(icon, size: 80, color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               title,
@@ -65,15 +61,12 @@ class EmptyStateWidget extends StatelessWidget {
               Text(
                 subtitle!,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
-            if (action != null) ...[
-              const SizedBox(height: 24),
-              action!,
-            ],
+            if (action != null) ...[const SizedBox(height: 24), action!],
           ],
         ),
       ),
