@@ -21,9 +21,6 @@ dependencies:
   # Charts
   fl_chart: ^1.1.1
   
-  # Navigation
-  go_router: ^16.2.0
-  
   # Utilities
   intl: ^0.20.2
   uuid: ^4.4.2
@@ -41,7 +38,7 @@ dependencies:
   
   # SMS and Permissions
   flutter_sms_inbox: ^1.0.4
-  permission_handler: ^11.3.1
+  permission_handler: ^12.0.1
   shared_preferences: ^2.3.2
   logger: ^2.6.1
 
