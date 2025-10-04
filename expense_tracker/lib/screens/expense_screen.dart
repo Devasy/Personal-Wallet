@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/account_provider.dart';
-import '../providers/transaction_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/providers/transaction_provider.dart';
+import '../core/providers/account_provider.dart';
 import '../models/transaction.dart';
 import '../utils/app_utils.dart';
 import '../widgets/add_expense_modal.dart';
@@ -13,21 +13,20 @@ import '../widgets/csv_export_widget.dart';
 import '../widgets/delete_transaction_dialog.dart';
 import '../widgets/smart_animated_fab.dart';
 
-class ExpenseScreen extends StatefulWidget {
+class ExpenseScreen extends ConsumerStatefulWidget {
   final String? accountId;
   final String? accountName;
 
   const ExpenseScreen({super.key, this.accountId, this.accountName});
 
   @override
-  State<ExpenseScreen> createState() => _ExpenseScreenState();
+  ConsumerState<ExpenseScreen> createState() => _ExpenseScreenState();
 }
 
-class _ExpenseScreenState extends State<ExpenseScreen> {
+class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
-  List<Transaction> _filteredTransactions = [];
   String _searchQuery = '';
   bool _isSearching = false;
 
@@ -35,9 +34,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadTransactions();
-    });
   }
 
   @override
@@ -52,26 +48,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   void _onSearchChanged() {
     setState(() {
       _searchQuery = _searchController.text.toLowerCase();
-      _filterTransactions();
     });
   }
 
-  void _loadTransactions() {
-    final transactionProvider = Provider.of<TransactionProvider>(
-      context,
-      listen: false,
-    );
-    transactionProvider.loadTransactions();
-    _filterTransactions();
-  }
-
-  void _filterTransactions() {
-    final transactionProvider = Provider.of<TransactionProvider>(
-      context,
-      listen: false,
-    );
-    final allTransactions = transactionProvider.transactions;
-
+  List<Transaction> _getFilteredTransactions(List<Transaction> allTransactions) {
     // First filter by account if specified
     final accountFilteredTransactions = widget.accountId != null
         ? allTransactions
@@ -80,9 +60,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         : allTransactions;
 
     if (_searchQuery.isEmpty) {
-      _filteredTransactions = accountFilteredTransactions;
+      return accountFilteredTransactions;
     } else {
-      _filteredTransactions = accountFilteredTransactions.where((transaction) {
+      return accountFilteredTransactions.where((transaction) {
         return transaction.description.toLowerCase().contains(_searchQuery) ||
             transaction.category.toLowerCase().contains(_searchQuery) ||
             (transaction.forWhom != null &&
@@ -95,15 +75,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   Future<void> _loadSampleData() async {
-    final transactionProvider = Provider.of<TransactionProvider>(
-      context,
-      listen: false,
+    // TODO: Implement insertSampleData in TransactionNotifier if needed
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Sample data feature not yet implemented')),
     );
-
-    await transactionProvider.insertSampleData();
-    setState(() {
-      _filterTransactions();
-    });
   }
 
   @override
@@ -196,67 +171,77 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           ),
         ],
       ),
-      body: Consumer2<TransactionProvider, AccountProvider>(
-        builder: (context, transactionProvider, accountProvider, child) {
-          if (transactionProvider.isLoading) {
-            return const TransactionLoadingSkeleton();
-          }
-
-          if (transactionProvider.error != null) {
-            return Center(
+      body: Consumer(
+        builder: (context, ref, child) {
+          final transactionsAsync = ref.watch(transactionNotifierProvider);
+          
+          return transactionsAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stack) => Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(Icons.error, size: 64, color: Colors.red),
                   const SizedBox(height: 16),
-                  Text(transactionProvider.error!),
+                  Text(error.toString()),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: _loadTransactions,
+                    onPressed: () => ref.invalidate(transactionNotifierProvider),
                     child: const Text('Retry'),
                   ),
                 ],
               ),
-            );
-          }
+            ),
+            data: (transactions) {
+              final filteredTransactions = _getFilteredTransactions(transactions);
 
-          // Update filtered transactions when provider data changes
-          _filterTransactions();
+              return Column(
+                children: [
+                  // Transaction Summary Card
+                  TransactionSummaryCard(
+                    transactions: filteredTransactions,
+                    isLoading: false,
+                  ),
 
-          return Column(
-            children: [
-              // Transaction Summary Card
-              TransactionSummaryCard(
-                transactions: _filteredTransactions,
-                isLoading: transactionProvider.isLoading,
-              ),
-
-              // Enhanced Transaction List
-              Expanded(
-                child: _filteredTransactions.isEmpty
-                    ? (_searchQuery.isNotEmpty
-                          ? const EmptyTransactionState.noSearchResults()
-                          : widget.accountName != null
-                          ? EmptyTransactionState.noAccountTransactions(
-                              accountName: widget.accountName!,
-                              onActionPressed: _navigateToAddTransaction,
-                            )
-                          : EmptyTransactionState.noTransactions(
-                              onActionPressed: _navigateToAddTransaction,
-                            ))
-                    : RefreshIndicator(
-                        onRefresh: () async => _loadTransactions(),
-                        child: EnhancedTransactionList(
-                          scrollController: _scrollController,
-                          transactions: _filteredTransactions,
-                          accounts: accountProvider.accounts,
-                          onTransactionTap: _showTransactionDetails,
-                          onEdit: _editTransaction,
-                          onDelete: _deleteTransaction,
-                        ),
-                      ),
-              ),
-            ],
+                  // Enhanced Transaction List
+                  Expanded(
+                    child: filteredTransactions.isEmpty
+                        ? (_searchQuery.isNotEmpty
+                              ? const EmptyTransactionState.noSearchResults()
+                              : widget.accountName != null
+                              ? EmptyTransactionState.noAccountTransactions(
+                                  accountName: widget.accountName!,
+                                  onActionPressed: _navigateToAddTransaction,
+                                )
+                              : EmptyTransactionState.noTransactions(
+                                  onActionPressed: _navigateToAddTransaction,
+                                ))
+                        : RefreshIndicator(
+                            onRefresh: () async {
+                              ref.invalidate(transactionNotifierProvider);
+                            },
+                            child: Consumer(
+                              builder: (context, ref, child) {
+                                final accountsAsync = ref.watch(accountNotifierProvider);
+                                return accountsAsync.when(
+                                  loading: () => const Center(child: CircularProgressIndicator()),
+                                  error: (error, stack) => Center(child: Text('Error loading accounts')),
+                                  data: (accounts) => EnhancedTransactionList(
+                                    scrollController: _scrollController,
+                                    transactions: filteredTransactions,
+                                    accounts: accounts,
+                                    onTransactionTap: _showTransactionDetails,
+                                    onEdit: _editTransaction,
+                                    onDelete: _deleteTransaction,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                  ),
+                ],
+              );
+            },
           );
         },
       ),
@@ -283,7 +268,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       onChanged: (value) {
         setState(() {
           _searchQuery = value.toLowerCase();
-          _filterTransactions();
         });
       },
     );
@@ -295,7 +279,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       isScrollControlled: true,
       builder: (context) => const AddExpenseModal(),
     ).then((_) {
-      _loadTransactions();
+      ref.invalidate(transactionNotifierProvider);
     });
   }
 
@@ -304,7 +288,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       context: context,
       builder: (context) => const CSVImportWidget(),
     ).then((_) {
-      _loadTransactions();
+      ref.invalidate(transactionNotifierProvider);
     });
   }
 
@@ -328,7 +312,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       builder: (context) => AddExpenseModal(transactionToEdit: transaction),
     ).then((result) {
       if (result == true) {
-        _loadTransactions();
+        ref.invalidate(transactionNotifierProvider);
       }
     });
   }
@@ -339,13 +323,8 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       transaction: transaction,
       onConfirm: () async {
         try {
-          final transactionProvider = Provider.of<TransactionProvider>(
-            context,
-            listen: false,
-          );
-
-          await transactionProvider.deleteTransaction(transaction.id);
-          _loadTransactions();
+          final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
+          await transactionNotifier.deleteTransaction(transaction.id);
 
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
