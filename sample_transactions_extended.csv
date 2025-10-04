@@ -1,0 +1,51 @@
+id,description,amount,category,type,account,date,time,forWhom,notes
+tx001,Breakfast at McDonald's,320,Food & Dining,expense,HDFC Savings,2024-09-15,08:30:00,Self,McAloo Tikki meal
+tx002,Metro Card Recharge,1000,Transport,expense,Paytm Wallet,2024-09-15,09:00:00,Self,
+tx003,Freelance Project Payment,25000,Income,income,HDFC Savings,2024-09-15,15:00:00,Self,Logo design project
+tx004,Grocery - DMart,3200,Groceries,expense,ICICI Credit Card,2024-09-16,11:00:00,Family,Weekly groceries
+tx005,Medicine - Apollo Pharmacy,1250,Healthcare,expense,HDFC Savings,2024-09-16,16:30:00,Family,Monthly medicines
+tx006,Ola Cab to Airport,850,Transport,expense,Google Pay,2024-09-17,05:00:00,Self,
+tx007,Flight Ticket Refund,3500,Income,income,HDFC Savings,2024-09-17,14:00:00,Self,Cancelled trip
+tx008,Dominos Pizza,899,Food & Dining,expense,Zomato Pay,2024-09-18,20:00:00,Family,Medium pizza
+tx009,Gym Monthly Fee,2000,Health & Fitness,expense,HDFC Savings,2024-09-18,10:00:00,Self,Gold's Gym
+tx010,Book Purchase - Amazon,680,Education,expense,Amazon Pay,2024-09-19,13:00:00,Self,Python programming book
+tx011,Jio Recharge,666,Utilities,expense,Paytm Wallet,2024-09-19,17:00:00,Self,84 days unlimited
+tx012,Dinner - Barbeque Nation,2400,Food & Dining,expense,ICICI Credit Card,2024-09-20,21:00:00,Friends,Team outing
+tx013,Petrol - Indian Oil,2500,Transport,expense,HDFC Savings,2024-09-21,08:00:00,Self,
+tx014,Amazon - Electronics,8999,Shopping,expense,ICICI Credit Card,2024-09-21,12:00:00,Self,Boat Airdopes 131
+tx015,Rent Payment,22000,Housing,expense,HDFC Savings,2024-09-22,10:00:00,Self,September rent
+tx016,Electricity Bill,1850,Utilities,expense,HDFC Savings,2024-09-22,15:00:00,Self,BESCOM
+tx017,YouTube Premium Family,189,Entertainment,expense,Google Pay,2024-09-23,09:00:00,Family,Monthly subscription
+tx018,Chai - Tea Stall,20,Food & Dining,expense,Cash,2024-09-23,16:00:00,Self,
+tx019,Dividend from Stocks,1800,Income,income,HDFC Savings,2024-09-24,11:00:00,Self,Reliance dividend
+tx020,Haircut - Salon,400,Personal Care,expense,Cash,2024-09-24,18:00:00,Self,
+tx021,Vegetables - Weekly Market,450,Groceries,expense,Cash,2024-09-25,08:00:00,Family,Fresh vegetables
+tx022,Swiggy - Lunch,280,Food & Dining,expense,Paytm Wallet,2024-09-25,13:30:00,Self,Biryani
+tx023,Movie Tickets - BookMyShow,800,Entertainment,expense,ICICI Credit Card,2024-09-26,19:00:00,Friends,Jawan - PVR Gold
+tx024,Parking Fee,50,Transport,expense,Cash,2024-09-26,20:00:00,Self,
+tx025,Monthly Salary,95000,Income,income,HDFC Savings,2024-09-27,14:00:00,Self,September salary
+tx026,Credit Card Bill Payment,15000,Transfer,transfer,HDFC Savings,2024-09-28,10:00:00,Self,ICICI Credit Card payment
+tx027,Water Purifier Service,800,Utilities,expense,Cash,2024-09-28,11:00:00,Self,Annual maintenance
+tx028,Zomato Gold Membership,699,Entertainment,expense,Zomato Pay,2024-09-28,15:00:00,Self,3 months
+tx029,Bluetooth Speaker - Flipkart,1599,Shopping,expense,ICICI Credit Card,2024-09-29,12:00:00,Self,JBL Go 3
+tx030,Coffee - Cafe Coffee Day,150,Food & Dining,expense,Cash,2024-09-29,17:00:00,Self,
+tx031,Spotify Premium,119,Entertainment,expense,Google Pay,2024-09-30,09:00:00,Self,Monthly
+tx032,Auto Rickshaw,80,Transport,expense,Cash,2024-09-30,08:30:00,Self,
+tx033,Lunch - Office Cafeteria,180,Food & Dining,expense,Cash,2024-09-30,13:00:00,Self,
+tx034,Friend Loan Returned,5000,Income,income,Google Pay,2024-10-01,16:00:00,Friends,Borrowed last month
+tx035,Gift for Anniversary,3500,Gifts,expense,HDFC Savings,2024-10-01,19:00:00,Family,Jewelry
+tx036,Temple Donation,500,Charity,expense,Cash,2024-10-02,10:00:00,Self,Ganesh Chaturthi
+tx037,Ice Cream - Baskin Robbins,350,Food & Dining,expense,Paytm Wallet,2024-10-02,20:00:00,Family,
+tx038,Home Cleaning Service,1200,Housing,expense,Google Pay,2024-10-03,11:00:00,Self,Monthly deep cleaning
+tx039,Newspaper Subscription,300,Utilities,expense,Cash,2024-10-03,08:00:00,Self,Monthly Times of India
+tx040,Myntra - Clothing,2800,Shopping,expense,ICICI Credit Card,2024-10-03,14:00:00,Self,2 Tshirts + 1 Jeans
+tx041,Udemy Course,1200,Education,expense,HDFC Savings,2024-10-04,10:00:00,Self,Web Development course
+tx042,Breakfast - Dosa,100,Food & Dining,expense,Cash,2024-10-04,08:00:00,Self,Masala dosa
+tx043,Bus Pass,1500,Transport,expense,Paytm Wallet,2024-10-04,09:00:00,Self,Monthly pass
+tx044,Amazon Prime Renewal,1499,Entertainment,expense,Amazon Pay,2024-10-04,15:00:00,Self,Annual subscription
+tx045,Doctor Consultation,600,Healthcare,expense,Google Pay,2024-10-04,17:00:00,Self,General checkup
+tx046,Snacks - Local Store,150,Groceries,expense,Cash,2024-10-04,19:00:00,Self,Biscuits and chips
+tx047,Car Insurance Premium,8500,Transport,expense,HDFC Savings,2024-10-04,11:00:00,Self,Annual renewal
+tx048,Pizza - Pizza Hut,950,Food & Dining,expense,Zomato Pay,2024-10-04,21:00:00,Family,Personal pan pizza
+tx049,Laptop Bag - Amazon,1299,Shopping,expense,Amazon Pay,2024-10-04,16:00:00,Self,15.6 inch laptop bag
+tx050,Broadband Bill,1299,Utilities,expense,HDFC Savings,2024-10-04,12:00:00,Self,Airtel Xstream Fiber

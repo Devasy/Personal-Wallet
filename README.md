@@ -78,62 +78,62 @@
 ### Dashboard & Overview
 <div align="center">
   
-| Home Screen | Net Worth Display | Monthly Chart |
-|------------|-------------------|---------------|
-| ![Home Screen](.github/screenshots/home_screen.png) | ![Net Worth](.github/screenshots/net_worth.png) | ![Monthly Chart](.github/screenshots/monthly_chart.png) |
-| Your financial command center | Real-time net worth tracking | Income vs expenses visualization |
+| Home Screen | Income vs Expense | Net Worth Display |
+|------------|-------------------|-------------------|
+| ![Home Screen](Screenshots/Home_page.png) | ![Monthly Chart](Screenshots/Home_page.png) | ![Net Worth](Screenshots/Home_page.png) |
+| Your financial command center | Monthly comparison chart | Real-time net worth of ₹2.45L+ |
 
 </div>
 
 ### Transaction Management
 <div align="center">
   
-| Transaction List | Add Transaction | Swipe Actions |
-|-----------------|-----------------|---------------|
-| ![Transaction List](.github/screenshots/transaction_list.png) | ![Add Transaction](.github/screenshots/add_transaction.png) | ![Swipe Actions](.github/screenshots/swipe_actions.png) |
-| All your transactions in one place | Quick and easy entry form | Edit or delete with gestures |
+| All Transactions | Add Expense | Add Income |
+|-----------------|-------------|------------|
+| ![Transaction List](Screenshots/Transactions_page.png) | ![Add Expense](Screenshots/Add_expense.png) | ![Add Income](Screenshots/Add_income.png) |
+| 105 transactions tracked | Quick expense entry | Record income easily |
 
 </div>
 
 ### Account Management
 <div align="center">
   
-| Accounts Overview | Account Details | Add Account |
-|------------------|-----------------|-------------|
-| ![Accounts](.github/screenshots/accounts.png) | ![Account Details](.github/screenshots/account_details.png) | ![Add Account](.github/screenshots/add_account.png) |
-| Manage multiple accounts | Balance trends and history | Create new accounts |
+| Accounts Overview | Account Balance Trend | Account Transaction History |
+|------------------|----------------------|---------------------------|
+| ![Accounts](Screenshots/Accounts_page.png) | ![Balance Trend](Screenshots/Accounts_details_page_balance_trend.png) | ![Account History](Screenshots/Accounts_page_long_histroy.png) |
+| All accounts in one view | Track balance over time | Detailed transaction history |
 
 </div>
 
-### SMS Auto-Import
 <div align="center">
   
-| SMS Permissions | SMS Review | Parsed Transactions |
-|----------------|------------|---------------------|
-| ![SMS Permissions](.github/screenshots/sms_permissions.png) | ![SMS Review](.github/screenshots/sms_review.png) | ![Parsed Transactions](.github/screenshots/parsed_transactions.png) |
-| Grant SMS access securely | Review detected transactions | Auto-extracted details |
+| Account Statistics |
+|-------------------|
+| ![Account Stats](Screenshots/Account_details_stats_page.png) |
+| Income, expense, and net summary per account |
 
 </div>
 
 ### Analytics & Insights
 <div align="center">
   
-| Category Analysis | Spending Sunburst | Analytics Dashboard |
-|------------------|-------------------|---------------------|
-| ![Category Analysis](.github/screenshots/category_analysis.png) | ![Sunburst Chart](.github/screenshots/sunburst.png) | ![Analytics](.github/screenshots/analytics.png) |
-| Spending by category | Interactive hierarchical view | Comprehensive insights |
+| Category Analysis (1 Month) | Category Analysis (6 Months) | Spending Trends |
+|---------------------------|----------------------------|-----------------|
+| ![Category 1M](Screenshots/Analysis_category_1m.png) | ![Category 6M](Screenshots/Analysis_category_6m.png) | ![Trends](Screenshots/Analysis_trend.png) |
+| Current month breakdown | Long-term patterns | Income vs expense trends |
 
 </div>
 
-### Settings & Customization
 <div align="center">
   
-| Settings Screen | Theme Options | SMS Settings |
-|----------------|---------------|--------------|
-| ![Settings](.github/screenshots/settings.png) | ![Themes](.github/screenshots/themes.png) | ![SMS Settings](.github/screenshots/sms_settings.png) |
-| Customize your experience | Material You theming | Configure SMS parsing |
+| Spending by Person |
+|-------------------|
+| ![For Whom Analysis](Screenshots/Analysis_for_whom.png) |
+| Track spending by Self, Family, Friends, etc. |
 
 </div>
+
+> 💡 **Note:** All screenshots show real data imported from our sample CSV file, demonstrating the app with ₹2.45L+ net worth, 105 transactions across 4 months, and multiple account types!
 
 ---
 

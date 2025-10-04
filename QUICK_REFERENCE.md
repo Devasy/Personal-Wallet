@@ -5,46 +5,47 @@
 ### ✅ Files Created
 
 1. **README.md** - Main documentation (updated to be user-friendly!)
-2. **sample_transactions.csv** - 50 realistic transactions for October 2024
-3. **sample_transactions_extended.csv** - 50 more detailed transactions for September-October 2024
+2. **sample_transactions_realistic.csv** ⭐ - 100+ realistic transactions (July-Oct 2025) with proper structure
+3. **sample_transactions_extended.csv** - Alternative 50 transactions for quick testing
 4. **sample_accounts.csv** - 7 sample accounts (banks, wallets, cash)
 5. **SAMPLE_DATA_README.md** - Guide explaining the sample data files
-6. **SCREENSHOT_GUIDE.md** - Detailed guide for taking all 18 screenshots
-7. **.github/screenshots/** - Folder ready for your screenshots
+6. **SAMPLE_DATA_OVERVIEW.md** - Detailed breakdown of the realistic data
+7. **SCREENSHOT_GUIDE.md** - Detailed guide for taking all 18 screenshots
+8. **.github/screenshots/** - Folder ready for your screenshots
 
 ---
 
 ## 📸 Screenshots Needed (18 Total)
 
-### Dashboard & Overview (3)
-- [ ] home_screen.png
-- [ ] net_worth.png  
-- [ ] monthly_chart.png
+### ✅ COMPLETED - Screenshots Added (14/14 used)
 
-### Transaction Management (3)
-- [ ] transaction_list.png
-- [ ] add_transaction.png
-- [ ] swipe_actions.png
+**Dashboard & Overview (3)** ✅
+- [x] Home Screen → `Home_page.png`
+- [x] Income vs Expense Chart → `Home_page.png`
+- [x] Net Worth Display → `Home_page.png`
 
-### Account Management (3)
-- [ ] accounts.png
-- [ ] account_details.png
-- [ ] add_account.png
+**Transaction Management (3)** ✅
+- [x] Transaction List → `Transactions_page.png`
+- [x] Add Expense → `Add_expense.png`
+- [x] Add Income → `Add_income.png`
 
-### SMS Auto-Import (3)
-- [ ] sms_permissions.png
-- [ ] sms_review.png
-- [ ] parsed_transactions.png
+**Account Management (4)** ✅
+- [x] Accounts Overview → `Accounts_page.png`
+- [x] Balance Trend → `Accounts_details_page_balance_trend.png`
+- [x] Transaction History → `Accounts_page_long_histroy.png`
+- [x] Account Statistics → `Account_details_stats_page.png`
 
-### Analytics & Insights (3)
-- [ ] category_analysis.png
-- [ ] sunburst.png
-- [ ] analytics.png
+**Analytics & Insights (4)** ✅
+- [x] Category (1 Month) → `Analysis_category_1m.png`
+- [x] Category (6 Months) → `Analysis_category_6m.png`
+- [x] Trend Analysis → `Analysis_trend.png`
+- [x] For Whom Analysis → `Analysis_for_whom.png`
 
-### Settings & Customization (3)
-- [ ] settings.png
-- [ ] themes.png
-- [ ] sms_settings.png
+### 💡 Optional (Not Required for MVP)
+- [ ] SMS Auto-Import screens (if feature is ready)
+- [ ] Settings screens
+- [ ] Swipe actions demo
+- [ ] Light mode versions
 
 ---
 
@@ -86,11 +87,14 @@ Follow the detailed guide in `SCREENSHOT_GUIDE.md`:
 
 ## 📊 Sample Data Quick Facts
 
-### Transactions
-- **Total:** 100 transactions across 2 files
-- **Date Range:** September - October 2024
-- **Categories:** Food, Transport, Shopping, Healthcare, Entertainment, etc.
-- **Account Types:** Bank accounts, credit cards, digital wallets, cash
+### Transactions (sample_transactions_realistic.csv)
+- **Total:** 100+ transactions
+- **Date Range:** July - October 2024 (4 months!)
+- **Structure:** Matches original app CSV format exactly
+- **Categories:** Food, Shopping, Bills, Transport, Entertainment, Investment, Housing, Daily, Gift, Personal
+- **Account Types:** HDFC Savings, ICICI Credit Card, Paytm Wallet, Google Pay, Amazon Pay
+- **Income vs Expense:** ₹3,53,000 income vs ₹1,36,141 expenses = 61% savings!
+- **Perfect for:** Trend graphs, pie charts, all analytics features
 
 ### Accounts
 - **HDFC Savings** - ₹50,000 starting balance
@@ -163,15 +167,17 @@ All internal links in README now properly point to:
 ## ✅ Final Checklist
 
 Before publishing:
-- [ ] Import sample data into app
-- [ ] Take all 18 screenshots
-- [ ] Place screenshots in `.github/screenshots/` folder
+- [x] Import sample data into app
+- [x] Take all screenshots (14 added!)
+- [x] Place screenshots in `Screenshots/` folder
+- [x] Update README with actual screenshots
 - [ ] View README on GitHub to test image loading
 - [ ] Check all internal links work
-- [ ] Verify the tone is friendly and non-technical
-- [ ] Test CSV import functionality
+- [x] Verify the tone is friendly and non-technical
+- [x] Test CSV import functionality
 - [ ] Get feedback from non-technical friends
 - [ ] Merge the docs/Adds-readme branch
+- [ ] Announce the project! 🎉
 
 ---
 
