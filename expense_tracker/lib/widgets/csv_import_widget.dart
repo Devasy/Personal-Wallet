@@ -8,6 +8,7 @@ import '../providers/account_provider.dart';
 import '../services/database_service.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
+import '../utils/logger.dart';
 
 class CSVImportWidget extends StatefulWidget {
   const CSVImportWidget({super.key});
@@ -86,35 +87,96 @@ class _CSVImportWidgetState extends State<CSVImportWidget> {
               Row(
                 children: [
                   Expanded(
-                    child: RadioListTile<bool>(
-                      title: const Text('Upload File'),
-                      value: false,
-                      groupValue: _useTextInput,
-                      onChanged: (value) {
+                    child: GestureDetector(
+                      onTap: () {
                         setState(() {
-                          _useTextInput = value!;
+                          _useTextInput = false;
                           _selectedFilePath = null;
                           _csvTextController.clear();
                           _previewTransactions = null;
                           _errorMessage = null;
                         });
                       },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: _useTextInput == false
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).colorScheme.outline,
+                            width: 2,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          color: _useTextInput == false
+                              ? Theme.of(context).colorScheme.primaryContainer
+                                    .withValues(alpha: 0.1)
+                              : Colors.transparent,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _useTextInput == false
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_unchecked,
+                              color: _useTextInput == false
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.outline,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(child: Text('Upload File')),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 16),
                   Expanded(
-                    child: RadioListTile<bool>(
-                      title: const Text('Paste Content'),
-                      value: true,
-                      groupValue: _useTextInput,
-                      onChanged: (value) {
+                    child: GestureDetector(
+                      onTap: () {
                         setState(() {
-                          _useTextInput = value!;
+                          _useTextInput = true;
                           _selectedFilePath = null;
                           _csvTextController.clear();
                           _previewTransactions = null;
                           _errorMessage = null;
                         });
                       },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: _useTextInput == true
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).colorScheme.outline,
+                            width: 2,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          color: _useTextInput == true
+                              ? Theme.of(context).colorScheme.primaryContainer
+                                    .withValues(alpha: 0.1)
+                              : Colors.transparent,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _useTextInput == true
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_unchecked,
+                              color: _useTextInput == true
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.outline,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(child: Text('Paste Content')),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -601,11 +663,11 @@ class _CSVImportWidgetState extends State<CSVImportWidget> {
 
             try {
               await db.setAccountBalanceFromCSV(accountName, csvBalance);
-              print(
+              AppLogger.debug(
                 'Set balance for $accountName to $csvBalance (calculated initial balance from difference)',
               );
             } catch (e) {
-              print('Error setting balance for $accountName: $e');
+              AppLogger.debug('Error setting balance for $accountName: $e');
             }
           }
         }

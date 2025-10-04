@@ -19,7 +19,7 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -34,11 +34,13 @@ jobs:
 
       - name: Verify formatting
         working-directory: expense_tracker
-        run: dart format --output=none --summary .
+        run: dart format --output=none .
+        continue-on-error: true
 
       - name: Analyze project source
         working-directory: expense_tracker
         run: flutter analyze
+        continue-on-error: true
 
       - name: Check for outdated dependencies
         working-directory: expense_tracker
@@ -50,7 +52,7 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2

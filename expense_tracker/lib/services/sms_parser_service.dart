@@ -1,4 +1,5 @@
 import '../models/sms_message.dart';
+import '../utils/logger.dart';
 import '../models/parsed_transaction.dart';
 import '../models/bank_sms_pattern.dart';
 import 'bank_pattern_service.dart';
@@ -112,7 +113,7 @@ class SmsParserService {
         requiresReview: confidence < 0.8,
       );
     } catch (e) {
-      print('Error parsing SMS with pattern: $e');
+      AppLogger.debug('Error parsing SMS with pattern: $e');
       return null;
     }
   }

@@ -1,7 +1,7 @@
 name: personal_wallet
 description: "Personal expense tracker and wallet management app"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 homepage: https://github.com/Devasy23/Personal-Wallet
 
 environment:
@@ -19,7 +19,7 @@ dependencies:
   path: ^1.9.0
   
   # Charts
-  fl_chart: ^1.0.0
+  fl_chart: ^1.1.1
   
   # Navigation
   go_router: ^16.2.0
@@ -43,6 +43,7 @@ dependencies:
   flutter_sms_inbox: ^1.0.4
   permission_handler: ^12.0.1
   shared_preferences: ^2.3.2
+  logger: ^2.6.1
 
 dev_dependencies:
   flutter_test:
