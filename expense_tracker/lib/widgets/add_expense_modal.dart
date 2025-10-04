@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
-import '../providers/account_provider.dart';
-import '../providers/transaction_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/providers/account_provider.dart';
+import '../core/providers/transaction_provider.dart';
 import '../models/transaction.dart';
 import '../utils/app_utils.dart';
 
-class AddExpenseModal extends StatefulWidget {
+class AddExpenseModal extends ConsumerStatefulWidget {
   final Transaction? transactionToEdit;
 
   const AddExpenseModal({super.key, this.transactionToEdit});
 
   @override
-  State<AddExpenseModal> createState() => _AddExpenseModalState();
+  ConsumerState<AddExpenseModal> createState() => _AddExpenseModalState();
 }
 
-class _AddExpenseModalState extends State<AddExpenseModal> {
+class _AddExpenseModalState extends ConsumerState<AddExpenseModal> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -405,83 +405,88 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        Consumer<AccountProvider>(
-          builder: (context, accountProvider, child) {
-            final accounts = accountProvider.accounts
-                .where((account) => account.isActive)
-                .toList();
+        () {
+          final accountsAsync = ref.watch(accountNotifierProvider);
+          return accountsAsync.when(
+            loading: () => const CircularProgressIndicator(),
+            error: (error, stack) => Text('Error loading accounts: $error'),
+            data: (allAccounts) {
+              final accounts = allAccounts
+                  .where((account) => account.isActive)
+                  .toList();
 
-            if (accounts.isEmpty) {
-              return Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.orange[50],
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.orange[200]!),
-                ),
-                child: const Text(
-                  'No active accounts found. Please add an account first.',
-                  style: TextStyle(color: Colors.orange),
-                ),
-              );
-            }
-
-            // Set default account if none selected
-            if (_selectedAccountId == null && accounts.isNotEmpty) {
-              _selectedAccountId = accounts.first.id;
-            }
-
-            return DropdownButtonFormField<String>(
-              initialValue: _selectedAccountId,
-              isExpanded: true,
-              dropdownColor: Theme.of(context).colorScheme.surface,
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest,
-              ),
-              items: accounts.map((account) {
-                return DropdownMenuItem(
-                  value: account.id,
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 16,
-                        height: 16,
-                        decoration: BoxDecoration(
-                          color: Color(account.color),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${account.name} - ${AppUtils.formatCurrency(account.balance)}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+              if (accounts.isEmpty) {
+                return Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.orange[50],
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.orange[200]!),
+                  ),
+                  child: const Text(
+                    'No active accounts found. Please add an account first.',
+                    style: TextStyle(color: Colors.orange),
                   ),
                 );
-              }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedAccountId = value;
-                });
-              },
-              validator: (value) {
-                if (value == null) {
-                  return 'Please select an account';
-                }
-                return null;
-              },
-            );
-          },
-        ),
+              }
+
+              // Set default account if none selected
+              if (_selectedAccountId == null && accounts.isNotEmpty) {
+                _selectedAccountId = accounts.first.id;
+              }
+
+              return DropdownButtonFormField<String>(
+                initialValue: _selectedAccountId,
+                isExpanded: true,
+                dropdownColor: Theme.of(context).colorScheme.surface,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  filled: true,
+                  fillColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHighest,
+                ),
+                items: accounts.map((account) {
+                  return DropdownMenuItem(
+                    value: account.id,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: Color(account.color),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${account.name} - ${AppUtils.formatCurrency(account.balance)}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedAccountId = value;
+                  });
+                },
+                validator: (value) {
+                  if (value == null) {
+                    return 'Please select an account';
+                  }
+                  return null;
+                },
+              );
+            },
+          );
+        }(),
       ],
     );
   }
@@ -722,14 +727,8 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
     });
 
     try {
-      final transactionProvider = Provider.of<TransactionProvider>(
-        context,
-        listen: false,
-      );
-      final accountProvider = Provider.of<AccountProvider>(
-        context,
-        listen: false,
-      );
+      final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
+      final accountsAsync = await ref.read(accountNotifierProvider.future);
 
       final amount = double.parse(_amountController.text);
       final dateTime = DateTime(
@@ -742,8 +741,11 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
 
       if (widget.transactionToEdit != null) {
         // Update existing transaction
-        final account = accountProvider.getAccountById(_selectedAccountId!);
-        final accountCurrency = account?.currencyCode ?? 'USD';
+        final account = accountsAsync.firstWhere(
+          (a) => a.id == _selectedAccountId,
+          orElse: () => accountsAsync.first,
+        );
+        final accountCurrency = account.currencyCode;
 
         final updatedTransaction = widget.transactionToEdit!.copyWith(
           accountId: _selectedAccountId!,
@@ -762,10 +764,10 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
               : _notesController.text.trim(),
         );
 
-        await transactionProvider.updateTransaction(updatedTransaction);
+        await transactionNotifier.updateTransaction(updatedTransaction);
       } else {
         // Add new transaction
-        await transactionProvider.addTransaction(
+        await transactionNotifier.addTransaction(
           accountId: _selectedAccountId!,
           description: _descriptionController.text.trim(),
           amount: amount,
