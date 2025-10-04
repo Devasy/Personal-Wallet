@@ -1,20 +1,20 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../services/csv_export_service.dart';
-import '../providers/transaction_provider.dart';
-import '../providers/account_provider.dart';
+import '../core/providers/transaction_provider.dart';
+import '../core/providers/account_provider.dart';
 import '../models/transaction.dart';
 
-class CSVExportWidget extends StatefulWidget {
+class CSVExportWidget extends ConsumerStatefulWidget {
   const CSVExportWidget({super.key});
 
   @override
-  State<CSVExportWidget> createState() => _CSVExportWidgetState();
+  ConsumerState<CSVExportWidget> createState() => _CSVExportWidgetState();
 }
 
-class _CSVExportWidgetState extends State<CSVExportWidget> {
+class _CSVExportWidgetState extends ConsumerState<CSVExportWidget> {
   bool _isExporting = false;
   String _selectedExportType = 'All Data';
   DateTime? _fromDate;
@@ -218,12 +218,20 @@ class _CSVExportWidgetState extends State<CSVExportWidget> {
   }
 
   Widget _buildExportPreview() {
-    return Consumer2<TransactionProvider, AccountProvider>(
-      builder: (context, transactionProvider, accountProvider, child) {
-        final transactions = transactionProvider.transactions;
-        final accounts = accountProvider.accounts;
+    return Consumer(
+      builder: (context, ref, child) {
+        final transactionsAsync = ref.watch(transactionNotifierProvider);
+        final accountsAsync = ref.watch(accountNotifierProvider);
 
-        List<Transaction> filteredTransactions = transactions;
+        return transactionsAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stack) => Center(child: Text('Error: $error')),
+          data: (transactions) {
+            return accountsAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stack) => Center(child: Text('Error: $error')),
+              data: (accounts) {
+                List<Transaction> filteredTransactions = transactions;
 
         // Apply filters based on selection
         if (_selectedExportType == 'Date Range' &&
@@ -288,6 +296,10 @@ class _CSVExportWidgetState extends State<CSVExportWidget> {
             ),
           ),
         );
+              },
+            );
+          },
+        );
       },
     );
   }
@@ -341,37 +353,32 @@ class _CSVExportWidgetState extends State<CSVExportWidget> {
     setState(() => _isExporting = true);
 
     try {
-      final transactionProvider = Provider.of<TransactionProvider>(
-        context,
-        listen: false,
-      );
-      final accountProvider = Provider.of<AccountProvider>(
-        context,
-        listen: false,
-      );
+      // Get data from Riverpod providers
+      final transactions = await ref.read(transactionNotifierProvider.future);
+      final accounts = await ref.read(accountNotifierProvider.future);
 
       File? exportedFile;
 
       switch (_selectedExportType) {
         case 'All Data':
           exportedFile = await CSVExportService.exportTransactionsToFile(
-            transactions: transactionProvider.transactions,
-            accounts: accountProvider.accounts,
+            transactions: transactions,
+            accounts: accounts,
             customFilename: _customFilename,
           );
           break;
 
         case 'Transactions Only':
           exportedFile = await CSVExportService.exportTransactionsToFile(
-            transactions: transactionProvider.transactions,
-            accounts: accountProvider.accounts,
+            transactions: transactions,
+            accounts: accounts,
             customFilename: _customFilename,
           );
           break;
 
         case 'Accounts Only':
           final csvString = await CSVExportService.exportAccountsToCSV(
-            accountProvider.accounts,
+            accounts,
           );
           // Create temp file for accounts only
           final filename =
@@ -385,8 +392,8 @@ class _CSVExportWidgetState extends State<CSVExportWidget> {
 
         case 'Date Range':
           exportedFile = await CSVExportService.exportTransactionsToFile(
-            transactions: transactionProvider.transactions,
-            accounts: accountProvider.accounts,
+            transactions: transactions,
+            accounts: accounts,
             fromDate: _fromDate,
             toDate: _toDate,
             customFilename: _customFilename,

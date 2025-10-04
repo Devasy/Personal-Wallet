@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/account.dart';
 import '../models/category.dart';
-import '../providers/account_provider.dart';
-import '../providers/transaction_provider.dart';
+import '../core/providers/account_provider.dart';
+import '../core/providers/transaction_provider.dart';
 import '../utils/app_utils.dart';
 
-class AddTransactionScreen extends StatefulWidget {
+class AddTransactionScreen extends ConsumerStatefulWidget {
   const AddTransactionScreen({super.key});
 
   @override
-  State<AddTransactionScreen> createState() => _AddTransactionScreenState();
+  ConsumerState<AddTransactionScreen> createState() =>
+      _AddTransactionScreenState();
 }
 
-class _AddTransactionScreenState extends State<AddTransactionScreen>
+class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
     with TickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   late AnimationController _animationController;
@@ -47,14 +48,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen>
     _animationController.forward();
 
     // Set default account
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final accountProvider = Provider.of<AccountProvider>(
-        context,
-        listen: false,
-      );
-      if (accountProvider.defaultAccount != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final accounts = await ref.read(accountNotifierProvider.future);
+      if (accounts.isNotEmpty) {
         setState(() {
-          _selectedAccountId = accountProvider.defaultAccount!.id;
+          _selectedAccountId = accounts.first.id;
         });
       }
     });
@@ -84,77 +82,85 @@ class _AddTransactionScreenState extends State<AddTransactionScreen>
       ),
       body: FadeTransition(
         opacity: _fadeAnimation,
-        child: Consumer2<AccountProvider, TransactionProvider>(
-          builder: (context, accountProvider, transactionProvider, child) {
-            if (accountProvider.accounts.isEmpty) {
-              return const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.account_balance_wallet,
-                      size: 64,
-                      color: Colors.grey,
+        child: Consumer(
+          builder: (context, ref, child) {
+            final accountsAsync = ref.watch(accountNotifierProvider);
+
+            return accountsAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stack) => Center(child: Text('Error: $error')),
+              data: (accounts) {
+                if (accounts.isEmpty) {
+                  return const Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.account_balance_wallet,
+                          size: 64,
+                          color: Colors.grey,
+                        ),
+                        SizedBox(height: 16),
+                        Text(
+                          'No accounts found',
+                          style: TextStyle(fontSize: 18, color: Colors.grey),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Please create an account first',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ],
                     ),
-                    SizedBox(height: 16),
-                    Text(
-                      'No accounts found',
-                      style: TextStyle(fontSize: 18, color: Colors.grey),
+                  );
+                }
+
+                return Form(
+                  key: _formKey,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Transaction Type Toggle
+                        _buildTransactionTypeToggle(),
+                        const SizedBox(height: 24),
+
+                        // Amount Field
+                        _buildAmountField(),
+                        const SizedBox(height: 16),
+
+                        // Description Field
+                        _buildDescriptionField(),
+                        const SizedBox(height: 16),
+
+                        // Category Selection
+                        _buildCategoryField(),
+                        const SizedBox(height: 16),
+
+                        // Account Selection
+                        _buildAccountField(accounts),
+                        const SizedBox(height: 16),
+
+                        // For Whom Field (optional)
+                        _buildForWhomField(),
+                        const SizedBox(height: 16),
+
+                        // Date and Time
+                        _buildDateTimeFields(),
+                        const SizedBox(height: 16),
+
+                        // Notes Field (optional)
+                        _buildNotesField(),
+                        const SizedBox(height: 32),
+
+                        // Save Button
+                        _buildSaveButton(),
+                      ],
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Please create an account first',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            return Form(
-              key: _formKey,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Transaction Type Toggle
-                    _buildTransactionTypeToggle(),
-                    const SizedBox(height: 24),
-
-                    // Amount Field
-                    _buildAmountField(),
-                    const SizedBox(height: 16),
-
-                    // Description Field
-                    _buildDescriptionField(),
-                    const SizedBox(height: 16),
-
-                    // Category Selection
-                    _buildCategoryField(),
-                    const SizedBox(height: 16),
-
-                    // Account Selection
-                    _buildAccountField(accountProvider.accounts),
-                    const SizedBox(height: 16),
-
-                    // For Whom Field (optional)
-                    _buildForWhomField(),
-                    const SizedBox(height: 16),
-
-                    // Date and Time
-                    _buildDateTimeFields(),
-                    const SizedBox(height: 16),
-
-                    // Notes Field (optional)
-                    _buildNotesField(),
-                    const SizedBox(height: 32),
-
-                    // Save Button
-                    _buildSaveButton(),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             );
           },
         ),
@@ -521,10 +527,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen>
     });
 
     try {
-      final transactionProvider = Provider.of<TransactionProvider>(
-        context,
-        listen: false,
-      );
+      final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
 
       final DateTime combinedDateTime = DateTime(
         _selectedDate.year,
@@ -534,7 +537,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen>
         _selectedTime.minute,
       );
 
-      await transactionProvider.addTransaction(
+      await transactionNotifier.addTransaction(
         accountId: _selectedAccountId!,
         description: _descriptionController.text.trim(),
         amount: double.parse(_amountController.text),

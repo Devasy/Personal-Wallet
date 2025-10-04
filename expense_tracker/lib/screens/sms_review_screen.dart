@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/parsed_transaction.dart';
 import '../models/sms_message.dart';
 import '../models/bank_sms_pattern.dart';
 import '../services/sms_service.dart';
-import '../providers/transaction_provider.dart';
-import '../providers/account_provider.dart';
+import '../core/providers/transaction_provider.dart';
+import '../core/providers/account_provider.dart';
 
-class SmsReviewScreen extends StatefulWidget {
+class SmsReviewScreen extends ConsumerStatefulWidget {
   const SmsReviewScreen({super.key});
 
   @override
-  State<SmsReviewScreen> createState() => _SmsReviewScreenState();
+  ConsumerState<SmsReviewScreen> createState() => _SmsReviewScreenState();
 }
 
-class _SmsReviewScreenState extends State<SmsReviewScreen> {
+class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
   final SmsService _smsService = SmsService();
 
   bool _isLoading = true;
@@ -548,28 +548,18 @@ class _SmsReviewScreenState extends State<SmsReviewScreen> {
     );
 
     try {
-      final transactionProvider = Provider.of<TransactionProvider>(
-        context,
-        listen: false,
-      );
-      final accountProvider = Provider.of<AccountProvider>(
-        context,
-        listen: false,
-      );
-
-      // Ensure accounts are loaded
-      if (accountProvider.accounts.isEmpty) {
-        await accountProvider.loadAccounts();
-      }
+      // Get data from Riverpod providers
+      final accounts = await ref.read(accountNotifierProvider.future);
+      final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
 
       // Get default account (first available account)
-      if (accountProvider.accounts.isEmpty) {
+      if (accounts.isEmpty) {
         Navigator.of(context).pop(); // Close loading dialog
         _showError('No accounts available. Please create an account first.');
         return;
       }
 
-      final defaultAccount = accountProvider.accounts.first;
+      final defaultAccount = accounts.first;
       int addedCount = 0;
       int failedCount = 0;
 
@@ -581,7 +571,7 @@ class _SmsReviewScreenState extends State<SmsReviewScreen> {
       // Add each selected transaction
       for (final parsedTransaction in selectedTransactionList) {
         try {
-          await transactionProvider.addTransaction(
+          await transactionNotifier.addTransaction(
             accountId: defaultAccount.id,
             description: _generateDescription(parsedTransaction),
             amount: parsedTransaction.amount ?? 0.0,

@@ -1,23 +1,23 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/csv_import_service.dart';
-import '../providers/transaction_provider.dart';
-import '../providers/account_provider.dart';
+import '../core/providers/transaction_provider.dart';
+import '../core/providers/account_provider.dart';
 import '../services/database_service.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
 import '../utils/logger.dart';
 
-class CSVImportWidget extends StatefulWidget {
+class CSVImportWidget extends ConsumerStatefulWidget {
   const CSVImportWidget({super.key});
 
   @override
-  State<CSVImportWidget> createState() => _CSVImportWidgetState();
+  ConsumerState<CSVImportWidget> createState() => _CSVImportWidgetState();
 }
 
-class _CSVImportWidgetState extends State<CSVImportWidget> {
+class _CSVImportWidgetState extends ConsumerState<CSVImportWidget> {
   String? _selectedFilePath;
   String _selectedFormat = 'Personal Wallet Format';
   bool _isImporting = false;
@@ -526,11 +526,9 @@ class _CSVImportWidgetState extends State<CSVImportWidget> {
     });
 
     try {
-      final accountProvider = Provider.of<AccountProvider>(
-        context,
-        listen: false,
-      );
-      final availableAccounts = accountProvider.accounts.toList();
+      // Get accounts from Riverpod
+      final accountsAsync = await ref.read(accountNotifierProvider.future);
+      final availableAccounts = accountsAsync.toList();
 
       List<Transaction> transactions;
 
@@ -573,34 +571,36 @@ class _CSVImportWidgetState extends State<CSVImportWidget> {
     });
 
     try {
-      final transactionProvider = Provider.of<TransactionProvider>(
-        context,
-        listen: false,
-      );
-      final accountProvider = Provider.of<AccountProvider>(
-        context,
-        listen: false,
-      );
+      final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
+      final accountNotifier = ref.read(accountNotifierProvider.notifier);
 
       // 1) Remove demo/sample data (default_account) if present
       final db = DatabaseService();
       await db.clearSampleDataIfPresent();
 
       // 2) Persist any accounts discovered during parsing that don't exist yet (by name)
+      final currentAccounts = await ref.read(accountNotifierProvider.future);
       for (final account in _parsedAccounts) {
-        final existsByName =
-            accountProvider.getAccountByNameIgnoreCase(account.name) != null;
+        final existsByName = currentAccounts.any(
+          (a) => a.name.toLowerCase().trim() == account.name.toLowerCase().trim()
+        );
         if (!existsByName) {
-          await accountProvider.addAccountExact(account);
+          await accountNotifier.addAccount(
+            name: account.name,
+            type: account.type,
+            initialBalance: account.balance,
+            currencyCode: account.currencyCode,
+            color: account.color,
+          );
         }
       }
 
-      // Reload accounts to ensure we have final IDs from DB
-      await accountProvider.loadAccounts();
+      // Get updated accounts after additions
+      final updatedAccounts = await ref.read(accountNotifierProvider.future);
 
       // Build a name->id map for final account IDs
       final Map<String, String> nameToId = {
-        for (final a in accountProvider.accounts)
+        for (final a in updatedAccounts)
           a.name.toLowerCase().trim(): a.id,
       };
 
@@ -631,7 +631,7 @@ class _CSVImportWidgetState extends State<CSVImportWidget> {
             // Fallback to original id if mapping missing
             transaction.accountId;
 
-        await transactionProvider.addTransaction(
+        await transactionNotifier.addTransaction(
           accountId: finalAccountId,
           description: transaction.description,
           amount: transaction.amount,
@@ -674,13 +674,11 @@ class _CSVImportWidgetState extends State<CSVImportWidget> {
       }
 
       // 4.5) Clean up any duplicate accounts created during import
-      await accountProvider.removeDuplicateAccounts();
+      // Optional: await accountNotifier.removeDuplicateAccounts();
 
       // 5) Refresh providers so Home and Analytics reflect the latest
-      await Future.wait([
-        accountProvider.loadAccounts(),
-        transactionProvider.loadTransactions(),
-      ]);
+      ref.invalidate(accountNotifierProvider);
+      ref.invalidate(transactionNotifierProvider);
 
       if (mounted) {
         Navigator.of(context).pop();
