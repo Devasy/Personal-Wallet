@@ -1,10 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../services/currency_manager.dart';
+import '../models/currency.dart';
 
 class AppUtils {
-  // Currency formatting
-  static String formatCurrency(double amount, {String symbol = '\$'}) {
+  static final CurrencyManager _currencyManager = CurrencyManager();
+
+  // Currency formatting using Currency Manager
+  static String formatCurrency(
+    double amount, {
+    String? symbol,
+    Currency? currency,
+  }) {
+    if (currency != null) {
+      return _currencyManager.formatCurrency(amount, currency: currency);
+    } else if (symbol != null) {
+      return _currencyManager.formatCurrencyWithSymbol(amount, symbol);
+    } else {
+      return _currencyManager.formatCurrency(amount);
+    }
+  }
+
+  // Format with account-specific currency
+  static String formatAccountCurrency(
+    double amount,
+    String accountCurrencyCode,
+  ) {
+    return _currencyManager.formatAccountCurrency(amount, accountCurrencyCode);
+  }
+
+  // Legacy method for backward compatibility
+  @Deprecated('Use formatCurrency() without parameters for default currency')
+  static String formatCurrencyLegacy(double amount, {String symbol = '\$'}) {
     final formatter = NumberFormat.currency(symbol: symbol, decimalDigits: 2);
     return formatter.format(amount);
   }

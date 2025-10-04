@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/bank_sms_pattern.dart';
 import '../services/sms_service.dart';
+import '../utils/logger.dart';
 
 class SmsSettingsScreen extends StatefulWidget {
   const SmsSettingsScreen({super.key});
@@ -69,7 +70,7 @@ class _SmsSettingsScreenState extends State<SmsSettingsScreen> {
       final stats = await _smsService.getParsingStats();
       setState(() => _parsingStats = stats);
     } catch (e) {
-      print('Failed to load parsing stats: $e');
+      AppLogger.error('Failed to load parsing stats', e);
     }
   }
 
