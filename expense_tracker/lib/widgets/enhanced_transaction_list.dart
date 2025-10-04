@@ -48,7 +48,15 @@ class EnhancedTransactionList extends StatelessWidget {
     return ListView.builder(
       controller: scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 16),
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       itemCount: transactions.length,
+      // Add cache extent for better performance
+      cacheExtent: 100,
+      // Add repaint boundary for performance
+      addAutomaticKeepAlives: true,
+      addRepaintBoundaries: true,
       itemBuilder: (context, index) {
         final transaction = transactions[index];
         final account = accounts.firstWhere(
@@ -83,8 +91,10 @@ class EnhancedTransactionList extends StatelessWidget {
             isSelected: isSelected,
             heroTag: 'simple-list-${transaction.id}',
             onTap: () => onTransactionTap?.call(transaction),
-            onEdit: () => onEdit?.call(transaction),
-            onDelete: () => onDelete?.call(transaction),
+            onEdit: onEdit != null ? () => onEdit?.call(transaction) : null,
+            onDelete: onDelete != null
+                ? () => onDelete?.call(transaction)
+                : null,
           ),
         );
       },
@@ -96,7 +106,15 @@ class EnhancedTransactionList extends StatelessWidget {
 
     return ListView.builder(
       controller: scrollController,
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       itemCount: _calculateItemCount(groupedTransactions),
+      // Add cache extent for better performance
+      cacheExtent: 100,
+      // Add repaint boundaries for performance
+      addAutomaticKeepAlives: true,
+      addRepaintBoundaries: true,
       itemBuilder: (context, index) {
         return _buildGroupedItem(context, groupedTransactions, index);
       },
@@ -182,8 +200,10 @@ class EnhancedTransactionList extends StatelessWidget {
                 heroTag: 'grouped-list-${transaction.id}',
                 showDate: false, // Date is already shown in separator
                 onTap: () => onTransactionTap?.call(transaction),
-                onEdit: () => onEdit?.call(transaction),
-                onDelete: () => onDelete?.call(transaction),
+                onEdit: onEdit != null ? () => onEdit?.call(transaction) : null,
+                onDelete: onDelete != null
+                    ? () => onDelete?.call(transaction)
+                    : null,
               ),
             ),
           );

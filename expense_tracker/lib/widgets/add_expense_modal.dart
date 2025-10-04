@@ -3,10 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/account_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../models/transaction.dart';
 import '../utils/app_utils.dart';
 
 class AddExpenseModal extends StatefulWidget {
-  const AddExpenseModal({super.key});
+  final Transaction? transactionToEdit;
+
+  const AddExpenseModal({super.key, this.transactionToEdit});
 
   @override
   State<AddExpenseModal> createState() => _AddExpenseModalState();
@@ -52,6 +55,27 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
     'Refund',
     'Others',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.transactionToEdit != null) {
+      _initializeFormForEdit();
+    }
+  }
+
+  void _initializeFormForEdit() {
+    final transaction = widget.transactionToEdit!;
+    _amountController.text = transaction.amount.toString();
+    _descriptionController.text = transaction.description;
+    _notesController.text = transaction.notes ?? '';
+    _forWhomController.text = transaction.forWhom ?? '';
+    _selectedCategory = transaction.category;
+    _selectedAccountId = transaction.accountId;
+    _selectedDate = transaction.timestamp;
+    _selectedTime = TimeOfDay.fromDateTime(transaction.timestamp);
+    _isExpense = transaction.isDebit;
+  }
 
   @override
   void dispose() {
@@ -105,7 +129,9 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Add Transaction',
+                        widget.transactionToEdit != null
+                            ? 'Edit Transaction'
+                            : 'Add Transaction',
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),
@@ -603,7 +629,9 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
                   Icon(_isExpense ? Icons.remove_circle : Icons.add_circle),
                   const SizedBox(width: 8),
                   Text(
-                    'Add ${_isExpense ? 'Expense' : 'Income'}',
+                    widget.transactionToEdit != null
+                        ? 'Update ${_isExpense ? 'Expense' : 'Income'}'
+                        : 'Add ${_isExpense ? 'Expense' : 'Income'}',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -698,6 +726,10 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
         context,
         listen: false,
       );
+      final accountProvider = Provider.of<AccountProvider>(
+        context,
+        listen: false,
+      );
 
       final amount = double.parse(_amountController.text);
       final dateTime = DateTime(
@@ -708,30 +740,58 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
         _selectedTime.minute,
       );
 
-      await transactionProvider.addTransaction(
-        accountId: _selectedAccountId!,
-        description: _descriptionController.text.trim(),
-        amount: amount,
-        category: _selectedCategory,
-        forWhom: _forWhomController.text.trim().isEmpty
-            ? null
-            : _forWhomController.text.trim(),
-        isDebit: _isExpense,
-        timestamp: dateTime,
-        notes: _notesController.text.trim().isEmpty
-            ? null
-            : _notesController.text.trim(),
-      );
+      if (widget.transactionToEdit != null) {
+        // Update existing transaction
+        final account = accountProvider.getAccountById(_selectedAccountId!);
+        final accountCurrency = account?.currencyCode ?? 'USD';
+
+        final updatedTransaction = widget.transactionToEdit!.copyWith(
+          accountId: _selectedAccountId!,
+          description: _descriptionController.text.trim(),
+          amount: amount,
+          originalCurrency: accountCurrency,
+          convertedAmount: amount,
+          category: _selectedCategory,
+          forWhom: _forWhomController.text.trim().isEmpty
+              ? null
+              : _forWhomController.text.trim(),
+          isDebit: _isExpense,
+          timestamp: dateTime,
+          notes: _notesController.text.trim().isEmpty
+              ? null
+              : _notesController.text.trim(),
+        );
+
+        await transactionProvider.updateTransaction(updatedTransaction);
+      } else {
+        // Add new transaction
+        await transactionProvider.addTransaction(
+          accountId: _selectedAccountId!,
+          description: _descriptionController.text.trim(),
+          amount: amount,
+          category: _selectedCategory,
+          forWhom: _forWhomController.text.trim().isEmpty
+              ? null
+              : _forWhomController.text.trim(),
+          isDebit: _isExpense,
+          timestamp: dateTime,
+          notes: _notesController.text.trim().isEmpty
+              ? null
+              : _notesController.text.trim(),
+        );
+      }
 
       // Provide haptic feedback
       HapticFeedback.mediumImpact();
 
       if (mounted) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(true); // Return true to indicate success
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${_isExpense ? 'Expense' : 'Income'} added successfully!',
+              widget.transactionToEdit != null
+                  ? '${_isExpense ? 'Expense' : 'Income'} updated successfully!'
+                  : '${_isExpense ? 'Expense' : 'Income'} added successfully!',
             ),
             backgroundColor: _isExpense ? Colors.red[600] : Colors.green[600],
             behavior: SnackBarBehavior.floating,
