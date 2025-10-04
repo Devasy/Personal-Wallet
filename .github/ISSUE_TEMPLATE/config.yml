@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Discussion Forum
+    url: https://github.com/Devasy23/Personal-Wallet/discussions
+    about: Ask questions and discuss ideas with the community
+  - name: 📚 Documentation
+    url: https://github.com/Devasy23/Personal-Wallet/wiki
+    about: Read the documentation and user guides
+  - name: 🔒 Security Issues
+    url: https://github.com/Devasy23/Personal-Wallet/security/advisories/new
+    about: Report security vulnerabilities privately

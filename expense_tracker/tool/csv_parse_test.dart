@@ -1,0 +1,25 @@
+import 'dart:io';
+
+import 'package:personal_wallet/services/csv_import_service.dart';
+import 'package:personal_wallet/models/account.dart';
+
+Future<void> main(List<String> args) async {
+  final filePath = args.isNotEmpty ? args.first : '../../labeled pw data.csv';
+
+  final file = File(filePath);
+  if (!await file.exists()) {
+    stderr.writeln('File not found: ${file.absolute.path}');
+    exit(1);
+  }
+
+  final content = await file.readAsString();
+  final accounts = <Account>[];
+  final txns = await CSVImportService.importTransactionsFromCSVText(
+    content,
+    'Personal Wallet Format',
+    accounts,
+  );
+
+  if (txns.isNotEmpty) {
+  }
+}
