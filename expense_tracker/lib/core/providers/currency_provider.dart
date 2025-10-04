@@ -6,9 +6,9 @@ import 'settings_provider.dart';
 part 'currency_provider.g.dart';
 
 /// CurrencyNotifier - Riverpod Migration
-/// 
+///
 /// Replaces old CurrencyProvider (165 lines with ChangeNotifier)
-/// 
+///
 /// Key Improvements:
 /// - Depends on SettingsNotifier for currency configuration
 /// - No manual loading/error state management
@@ -19,10 +19,10 @@ part 'currency_provider.g.dart';
 /// ```dart
 /// // Get default currency
 /// final currency = ref.watch(defaultCurrencyProvider);
-/// 
+///
 /// // Get currency manager
 /// final manager = ref.watch(currencyManagerProvider);
-/// 
+///
 /// // Get currency by code
 /// final usd = ref.watch(currencyByCodeProvider('USD'));
 /// ```
@@ -30,18 +30,19 @@ part 'currency_provider.g.dart';
 Currency defaultCurrency(DefaultCurrencyRef ref) {
   final currencyCode = ref.watch(currencyCodeProvider);
   final manager = ref.watch(currencyManagerProvider);
-  return manager.getCurrencyByCode(currencyCode) ?? SupportedCurrencies.defaultCurrency;
+  return manager.getCurrencyByCode(currencyCode) ??
+      SupportedCurrencies.defaultCurrency;
 }
 
 @riverpod
 CurrencyManager currencyManager(CurrencyManagerRef ref) {
   final settings = ref.watch(settingsNotifierProvider).value;
   final manager = CurrencyManager();
-  
+
   if (settings != null) {
     manager.initialize(settings);
   }
-  
+
   return manager;
 }
 
@@ -78,10 +79,10 @@ String formatWithCurrency(
 }) {
   final manager = ref.watch(currencyManagerProvider);
   final currency = manager.getCurrencyByCode(currencyCode);
-  
+
   if (currency == null) {
     return amount.toStringAsFixed(2);
   }
-  
+
   return '${currency.symbol}${amount.toStringAsFixed(2)}';
 }

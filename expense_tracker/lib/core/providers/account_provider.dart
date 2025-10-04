@@ -6,9 +6,9 @@ import 'package:uuid/uuid.dart';
 part 'account_provider.g.dart';
 
 /// AccountNotifier - Riverpod Migration
-/// 
+///
 /// Replaces old AccountProvider (202 lines with ChangeNotifier)
-/// 
+///
 /// Key Improvements:
 /// - AsyncNotifier pattern for automatic state management
 /// - No manual loading/error state variables needed
@@ -20,13 +20,13 @@ part 'account_provider.g.dart';
 /// ```dart
 /// // Watch all accounts
 /// final accountsAsync = ref.watch(accountNotifierProvider);
-/// 
+///
 /// // Get default account
 /// final defaultAsync = ref.watch(defaultAccountProvider);
-/// 
+///
 /// // Add account
 /// await ref.read(accountNotifierProvider.notifier).addAccount(...);
-/// 
+///
 /// // Refresh
 /// ref.invalidate(accountNotifierProvider);
 /// ```
@@ -100,7 +100,7 @@ class AccountNotifier extends _$AccountNotifier {
     state = await AsyncValue.guard(() async {
       final accounts = await _fetchAccounts();
       final accountIndex = accounts.indexWhere((a) => a.id == accountId);
-      
+
       if (accountIndex == -1) {
         throw Exception('Account not found');
       }
@@ -150,7 +150,7 @@ Future<List<Account>> accountsByType(
   AccountType type,
 ) async {
   final accountsAsync = ref.watch(accountNotifierProvider);
-  
+
   return accountsAsync.when(
     data: (accounts) {
       return accounts.where((account) => account.type == type).toList();
@@ -164,7 +164,7 @@ Future<List<Account>> accountsByType(
 @riverpod
 Future<List<Account>> debtAccounts(DebtAccountsRef ref) async {
   final accountsAsync = ref.watch(accountNotifierProvider);
-  
+
   return accountsAsync.when(
     data: (accounts) {
       return accounts.where((account) => account.isDebt).toList();
@@ -178,7 +178,7 @@ Future<List<Account>> debtAccounts(DebtAccountsRef ref) async {
 @riverpod
 Future<List<Account>> nonDebtAccounts(NonDebtAccountsRef ref) async {
   final accountsAsync = ref.watch(accountNotifierProvider);
-  
+
   return accountsAsync.when(
     data: (accounts) {
       return accounts.where((account) => !account.isDebt).toList();
@@ -195,7 +195,7 @@ Future<List<Account>> accountsByCurrency(
   String currencyCode,
 ) async {
   final accountsAsync = ref.watch(accountNotifierProvider);
-  
+
   return accountsAsync.when(
     data: (accounts) {
       return accounts

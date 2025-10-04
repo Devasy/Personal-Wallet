@@ -5,9 +5,9 @@ import '../../services/settings_service.dart';
 part 'settings_provider.g.dart';
 
 /// SettingsNotifier - Riverpod Migration
-/// 
+///
 /// Replaces old SettingsProvider (119 lines with ChangeNotifier)
-/// 
+///
 /// Key Improvements:
 /// - AsyncNotifier pattern for automatic state management
 /// - No manual loading/error state variables
@@ -19,14 +19,14 @@ part 'settings_provider.g.dart';
 /// ```dart
 /// // Watch settings
 /// final settingsAsync = ref.watch(settingsNotifierProvider);
-/// 
+///
 /// // Update settings
 /// await ref.read(settingsNotifierProvider.notifier)
 ///     .updateSettings(newSettings);
-/// 
+///
 /// // Reset settings
 /// await ref.read(settingsNotifierProvider.notifier).resetSettings();
-/// 
+///
 /// // Refresh
 /// ref.invalidate(settingsNotifierProvider);
 /// ```
@@ -85,16 +85,24 @@ class SettingsNotifier extends _$SettingsNotifier {
       // Update the specific setting
       switch (key) {
         case 'currencyCode':
-          updatedSettings = currentSettings.copyWith(currencyCode: value as String);
+          updatedSettings = currentSettings.copyWith(
+            currencyCode: value as String,
+          );
           break;
         case 'currencySymbol':
-          updatedSettings = currentSettings.copyWith(currencySymbol: value as String);
+          updatedSettings = currentSettings.copyWith(
+            currencySymbol: value as String,
+          );
           break;
         case 'themeMode':
-          updatedSettings = currentSettings.copyWith(themeMode: value as String);
+          updatedSettings = currentSettings.copyWith(
+            themeMode: value as String,
+          );
           break;
         case 'dateFormat':
-          updatedSettings = currentSettings.copyWith(dateFormat: value as String);
+          updatedSettings = currentSettings.copyWith(
+            dateFormat: value as String,
+          );
           break;
         default:
           throw Exception('Unknown setting key: $key');

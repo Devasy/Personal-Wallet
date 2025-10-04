@@ -864,10 +864,11 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final transactionProvider = provider_pkg.Provider.of<old_provider.TransactionProvider>(
-        context,
-        listen: false,
-      );
+      final transactionProvider =
+          provider_pkg.Provider.of<old_provider.TransactionProvider>(
+            context,
+            listen: false,
+          );
 
       await transactionProvider.loadTransactions(
         accountId: widget.account.id,

@@ -7,19 +7,19 @@ import 'package:uuid/uuid.dart';
 part 'transaction_provider.g.dart';
 
 /// Riverpod provider for managing transactions
-/// 
+///
 /// This replaces the old ChangeNotifier-based TransactionProvider with
 /// a modern Riverpod implementation that:
 /// - Automatically handles loading/error states with AsyncValue
 /// - Eliminates manual state management boilerplate
 /// - Provides better performance and testability
 /// - Supports automatic disposal and caching
-/// 
+///
 /// Usage:
 /// ```dart
 /// // In a ConsumerWidget or Consumer
 /// final transactions = ref.watch(transactionNotifierProvider);
-/// 
+///
 /// transactions.when(
 ///   loading: () => LoadingIndicator(),
 ///   error: (e, st) => ErrorStateWidget(error: e),
@@ -29,7 +29,7 @@ part 'transaction_provider.g.dart';
 @riverpod
 class TransactionNotifier extends _$TransactionNotifier {
   final _uuid = const Uuid();
-  
+
   DatabaseService get _db => DatabaseService();
 
   @override
@@ -70,7 +70,7 @@ class TransactionNotifier extends _$TransactionNotifier {
   }) async {
     // Set loading state
     state = const AsyncValue.loading();
-    
+
     // Perform the operation
     state = await AsyncValue.guard(() async {
       // Get account to fetch its currency
@@ -92,11 +92,11 @@ class TransactionNotifier extends _$TransactionNotifier {
       );
 
       await _db.insertTransaction(transaction);
-      
+
       // Reload and return updated list
       return await _fetchTransactions();
     });
-    
+
     // Invalidate related providers if needed
     // ref.invalidate(accountNotifierProvider); // Will add in future step
   }
@@ -104,7 +104,7 @@ class TransactionNotifier extends _$TransactionNotifier {
   /// Update an existing transaction
   Future<void> updateTransaction(Transaction transaction) async {
     state = const AsyncValue.loading();
-    
+
     state = await AsyncValue.guard(() async {
       await _db.updateTransaction(transaction);
       return await _fetchTransactions();
@@ -114,7 +114,7 @@ class TransactionNotifier extends _$TransactionNotifier {
   /// Delete a transaction
   Future<void> deleteTransaction(String id) async {
     state = const AsyncValue.loading();
-    
+
     state = await AsyncValue.guard(() async {
       await _db.deleteTransaction(id);
       return await _fetchTransactions();
@@ -137,7 +137,7 @@ class TransactionNotifier extends _$TransactionNotifier {
     DateTime? endDate,
   }) async {
     state = const AsyncValue.loading();
-    
+
     state = await AsyncValue.guard(() async {
       return await _fetchTransactions(
         limit: limit,
@@ -152,7 +152,7 @@ class TransactionNotifier extends _$TransactionNotifier {
 }
 
 /// Provider for recent transactions (last 10)
-/// 
+///
 /// This is a separate provider that automatically updates
 /// when the main transaction list changes.
 @riverpod
@@ -162,7 +162,7 @@ Future<List<Transaction>> recentTransactions(RecentTransactionsRef ref) async {
 }
 
 /// Provider for transactions filtered by account
-/// 
+///
 /// Usage:
 /// ```dart
 /// final accountTransactions = ref.watch(
@@ -196,8 +196,5 @@ Future<List<Transaction>> transactionsByDateRange(
   required DateTime endDate,
 }) async {
   final db = DatabaseService();
-  return await db.getTransactions(
-    startDate: startDate,
-    endDate: endDate,
-  );
+  return await db.getTransactions(startDate: startDate, endDate: endDate);
 }

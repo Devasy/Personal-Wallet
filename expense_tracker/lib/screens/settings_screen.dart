@@ -19,11 +19,10 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(settingsNotifierProvider);
-    
+
     return Scaffold(
       appBar: AppBar(title: const Text('Settings'), centerTitle: true),
       body: settingsAsync.when(
@@ -80,7 +79,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     }).toList(),
                     onChanged: (value) {
                       if (value != null) {
-                        settingsNotifier.updateSetting('defaultCsvFormat', value);
+                        settingsNotifier.updateSetting(
+                          'defaultCsvFormat',
+                          value,
+                        );
                       }
                     },
                   ),
@@ -89,8 +91,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: 'Auto Import',
                     subtitle: 'Automatically import detected files',
                     value: settings.autoImportEnabled,
-                    onChanged: (value) =>
-                        settingsNotifier.updateSetting('autoImportEnabled', value),
+                    onChanged: (value) => settingsNotifier.updateSetting(
+                      'autoImportEnabled',
+                      value,
+                    ),
                   ),
                   SettingsSwitchTile(
                     leading: const Icon(Icons.notifications),
@@ -121,8 +125,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: 'SMS Parsing',
                     subtitle: 'Parse bank SMS for transactions',
                     value: settings.smsParsingEnabled,
-                    onChanged: (value) =>
-                        settingsNotifier.updateSetting('smsParsingEnabled', value),
+                    onChanged: (value) => settingsNotifier.updateSetting(
+                      'smsParsingEnabled',
+                      value,
+                    ),
                   ),
                   SettingsSwitchTile(
                     leading: const Icon(Icons.auto_fix_high),
@@ -130,8 +136,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     subtitle: 'Automatically create transactions from SMS',
                     value: settings.autoCreateTransactions,
                     enabled: settings.smsParsingEnabled,
-                    onChanged: (value) =>
-                        settingsNotifier.updateSetting('autoCreateTransactions', value),
+                    onChanged: (value) => settingsNotifier.updateSetting(
+                      'autoCreateTransactions',
+                      value,
+                    ),
                   ),
                   SettingsSliderTile(
                     leading: const Icon(Icons.timer),
@@ -258,8 +266,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               );
                             }),
                           ],
-                          onChanged: (value) =>
-                              settingsNotifier.updateSetting('defaultAccountId', value),
+                          onChanged: (value) => settingsNotifier.updateSetting(
+                            'defaultAccountId',
+                            value,
+                          ),
                         ),
                       ],
                       orElse: () => [],
@@ -477,7 +487,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onPressed: () async {
               Navigator.of(context).pop();
               final scaffoldMessenger = ScaffoldMessenger.of(context);
-              final settingsNotifier = ref.read(settingsNotifierProvider.notifier);
+              final settingsNotifier = ref.read(
+                settingsNotifierProvider.notifier,
+              );
               await settingsNotifier.resetSettings();
 
               if (mounted) {

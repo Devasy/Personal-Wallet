@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:provider/provider.dart' as provider_pkg;
 import 'package:dynamic_color/dynamic_color.dart';
-import 'providers/transaction_provider.dart';
-import 'providers/account_provider.dart';
-import 'providers/settings_provider.dart';
-import 'providers/currency_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/home_screen_riverpod.dart';
 import 'screens/expense_screen.dart';
@@ -14,7 +9,6 @@ import 'screens/analytics_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/sms_settings_screen.dart';
 import 'screens/sms_review_screen.dart';
-import 'services/sms_service.dart';
 import 'core/animations/animations.dart';
 import 'services/haptic/haptic_service.dart';
 
@@ -30,26 +24,7 @@ class PersonalWalletApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Note: Still using old Provider for now, will migrate to Riverpod gradually
-    return provider_pkg.MultiProvider(
-      providers: [
-        provider_pkg.ChangeNotifierProvider(
-          create: (_) => TransactionProvider(),
-        ),
-        provider_pkg.ChangeNotifierProvider(create: (_) => AccountProvider()),
-        provider_pkg.ChangeNotifierProvider(create: (_) => SettingsProvider()),
-        provider_pkg.ChangeNotifierProxyProvider<
-          SettingsProvider,
-          CurrencyProvider
-        >(
-          create: (context) => CurrencyProvider(
-            provider_pkg.Provider.of<SettingsProvider>(context, listen: false),
-          ),
-          update: (context, settingsProvider, currencyProvider) =>
-              currencyProvider ?? CurrencyProvider(settingsProvider),
-        ),
-      ],
-      child: DynamicColorBuilder(
+    return DynamicColorBuilder(
         builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
           // Fallback colors if dynamic colors are not available
           ColorScheme lightColorScheme;
@@ -108,23 +83,23 @@ class PersonalWalletApp extends StatelessWidget {
               '/settings': (context) => const SettingsScreen(),
               '/sms-settings': (context) => const SmsSettingsScreen(),
               '/sms-review': (context) => const SmsReviewScreen(),
-              '/home-riverpod': (context) => const HomeScreenRiverpod(), // New Riverpod screen for testing
+              '/home-riverpod': (context) =>
+                  const HomeScreenRiverpod(), // New Riverpod screen for testing
             },
           );
         },
-      ),
-    );
+      );
   }
 }
 
-class MainScreen extends StatefulWidget {
+class MainScreen extends ConsumerStatefulWidget {
   const MainScreen({super.key});
 
   @override
-  State<MainScreen> createState() => _MainScreenState();
+  ConsumerState<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends ConsumerState<MainScreen> {
   int _currentIndex = 0;
 
   final List<Widget> _screens = [
@@ -133,100 +108,6 @@ class _MainScreenState extends State<MainScreen> {
     const AccountsScreen(),
     const AnalyticsScreen(),
   ];
-
-  @override
-  void initState() {
-    super.initState();
-    // Schedule the data loading after the first frame is built
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadInitialData();
-      _setupProviderCallbacks();
-    });
-  }
-
-  void _setupProviderCallbacks() {
-    final accountProvider = provider_pkg.Provider.of<AccountProvider>(
-      context,
-      listen: false,
-    );
-    final transactionProvider = provider_pkg.Provider.of<TransactionProvider>(
-      context,
-      listen: false,
-    );
-
-    // Set up callback so transaction changes refresh account balances
-    transactionProvider.onBalanceChanged = () {
-      accountProvider.loadAccounts();
-    };
-  }
-
-  Future<void> _loadInitialData() async {
-    final accountProvider = provider_pkg.Provider.of<AccountProvider>(
-      context,
-      listen: false,
-    );
-    final transactionProvider = provider_pkg.Provider.of<TransactionProvider>(
-      context,
-      listen: false,
-    );
-
-    await accountProvider.loadAccounts();
-    await transactionProvider.loadTransactions();
-
-    // Auto-process SMS messages if enabled
-    await _processAutoSmsTransactions(transactionProvider);
-  }
-
-  Future<void> _processAutoSmsTransactions(
-    TransactionProvider transactionProvider,
-  ) async {
-    try {
-      final accountProvider = provider_pkg.Provider.of<AccountProvider>(
-        context,
-        listen: false,
-      );
-
-      // Get the first available account as default
-      if (accountProvider.accounts.isEmpty) {
-        return; // No accounts available, can't create transactions
-      }
-
-      final defaultAccount = accountProvider.accounts.first;
-      final smsService = SmsService();
-      final createdCount = await smsService.processNewSmsAndAutoCreate((
-        transaction,
-      ) async {
-        // Use the default account ID for SMS transactions
-        await transactionProvider.addTransaction(
-          accountId: defaultAccount.id,
-          description: transaction.description,
-          amount: transaction.amount,
-          category: transaction.category,
-          forWhom: transaction.forWhom,
-          isDebit: transaction.isDebit,
-          notes: transaction.notes,
-          timestamp: transaction.timestamp,
-        );
-      });
-
-      if (createdCount > 0) {
-        // Refresh transactions to show the new ones
-        await transactionProvider.loadTransactions();
-
-        // Show a subtle notification (optional)
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Added $createdCount transactions from SMS'),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      // Silently fail to avoid disrupting app startup
-    }
-  }
 
   @override
   Widget build(BuildContext context) {

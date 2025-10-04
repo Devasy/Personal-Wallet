@@ -727,7 +727,9 @@ class _AddExpenseModalState extends ConsumerState<AddExpenseModal> {
     });
 
     try {
-      final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
+      final transactionNotifier = ref.read(
+        transactionNotifierProvider.notifier,
+      );
       final accountsAsync = await ref.read(accountNotifierProvider.future);
 
       final amount = double.parse(_amountController.text);

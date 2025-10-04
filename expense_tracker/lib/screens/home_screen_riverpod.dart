@@ -16,7 +16,7 @@ import '../providers/account_provider.dart';
 import '../providers/transaction_provider.dart' as old_provider;
 
 /// HomeScreen using Riverpod (modern version)
-/// 
+///
 /// This demonstrates the new pattern with:
 /// - ConsumerWidget instead of StatefulWidget
 /// - AsyncValueWidget for automatic state handling
@@ -112,13 +112,18 @@ class _HomeScreenRiverpodState extends ConsumerState<HomeScreenRiverpod> {
                           const SizedBox(height: 16),
                           SizedBox(
                             height: 200,
-                            child: provider_pkg.Consumer<old_provider.TransactionProvider>(
-                              builder: (context, transactionProvider, child) {
-                                return MonthlyChart(
-                                  transactionProvider: transactionProvider,
-                                );
-                              },
-                            ),
+                            child:
+                                provider_pkg.Consumer<
+                                  old_provider.TransactionProvider
+                                >(
+                                  builder:
+                                      (context, transactionProvider, child) {
+                                        return MonthlyChart(
+                                          transactionProvider:
+                                              transactionProvider,
+                                        );
+                                      },
+                                ),
                           ),
                         ],
                       ),
@@ -164,7 +169,9 @@ class _HomeScreenRiverpodState extends ConsumerState<HomeScreenRiverpod> {
                               // Delete using new Riverpod provider
                               await ref
                                   .read(transactionNotifierProvider.notifier)
-                                  .deleteTransaction(recentTransactions[index].id);
+                                  .deleteTransaction(
+                                    recentTransactions[index].id,
+                                  );
                             },
                           );
                         },
@@ -197,7 +204,8 @@ class _HomeScreenRiverpodState extends ConsumerState<HomeScreenRiverpod> {
             child: EmptyStateWidget(
               icon: Icons.receipt_long,
               title: 'No transactions yet',
-              subtitle: 'Start tracking your expenses by adding your first transaction',
+              subtitle:
+                  'Start tracking your expenses by adding your first transaction',
               action: ElevatedButton.icon(
                 onPressed: () {
                   showModalBottomSheet(

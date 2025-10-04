@@ -16,9 +16,9 @@ import '../core/presentation/widgets/empty_state_widget.dart';
 import 'sms_review_screen.dart';
 
 /// HomeScreen - Riverpod Migration
-/// 
+///
 /// Converted from old Provider to Riverpod in Step 3
-/// 
+///
 /// Key Changes:
 /// - ConsumerStatefulWidget instead of StatefulWidget
 /// - ref.watch(transactionNotifierProvider) instead of Consumer
@@ -163,15 +163,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               const SizedBox(height: 16),
                               SizedBox(
                                 height: 200,
-                                child: provider_pkg.Consumer<old_provider.TransactionProvider>(
-                                  builder: (context, transactionProvider, _) {
-                                    // MonthlyChart still uses old TransactionProvider
-                                    // Will be updated in Step 4
-                                    return MonthlyChart(
-                                      transactionProvider: transactionProvider,
-                                    );
-                                  },
-                                ),
+                                child:
+                                    provider_pkg.Consumer<
+                                      old_provider.TransactionProvider
+                                    >(
+                                      builder: (context, transactionProvider, _) {
+                                        // MonthlyChart still uses old TransactionProvider
+                                        // Will be updated in Step 4
+                                        return MonthlyChart(
+                                          transactionProvider:
+                                              transactionProvider,
+                                        );
+                                      },
+                                    ),
                               ),
                             ],
                           ),
@@ -202,13 +206,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   const SizedBox(height: 16),
                                   Text(
                                     'No transactions yet',
-                                    style: Theme.of(context).textTheme.titleMedium
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
                                         ?.copyWith(color: Colors.grey),
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
                                     'Add your first transaction to get started',
-                                    style: Theme.of(context).textTheme.bodyMedium
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
                                         ?.copyWith(color: Colors.grey),
                                     textAlign: TextAlign.center,
                                   ),
@@ -225,7 +233,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           return TransactionListItem(
                             transaction: transaction,
                             account: account,
-                            onTap: () => _showTransactionDetails(transaction, accountProvider),
+                            onTap: () => _showTransactionDetails(
+                              transaction,
+                              accountProvider,
+                            ),
                             onEdit: null, // Not editable from home screen
                             onDelete: null, // Not deletable from home screen
                           );
@@ -261,7 +272,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  void _showTransactionDetails(Transaction transaction, AccountProvider accountProvider) {
+  void _showTransactionDetails(
+    Transaction transaction,
+    AccountProvider accountProvider,
+  ) {
     final account = accountProvider.getAccountById(transaction.accountId);
 
     showDialog(
