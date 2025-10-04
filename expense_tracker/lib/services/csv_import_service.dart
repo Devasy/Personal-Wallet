@@ -3,6 +3,7 @@ import 'package:csv/csv.dart';
 import 'package:uuid/uuid.dart';
 import '../models/transaction.dart';
 import '../models/account.dart';
+import '../utils/logger.dart';
 
 class CSVImportService {
   static const Uuid _uuid = Uuid();
@@ -194,9 +195,9 @@ class CSVImportService {
       return header;
     }).toList();
 
-    print('Headers found: $headers'); // Debug print
-    print('Number of headers: ${headers.length}'); // Debug print
-    print('Total CSV rows: ${csvData.length}'); // Debug print
+    AppLogger.debug('Headers found: $headers');
+    AppLogger.debug('Number of headers: ${headers.length}');
+    AppLogger.debug('Total CSV rows: ${csvData.length}');
 
     // Validate headers - more flexible matching
     final requiredHeaders = [
@@ -283,13 +284,13 @@ class CSVImportService {
             row.every((c) => (c?.toString().trim().isEmpty ?? true))) {
           continue;
         }
-        print('Processing row $i with ${row.length} columns'); // Debug print
+        AppLogger.debug('Processing row $i with ${row.length} columns');
 
         if (row.length < 6) {
           skippedRows.add('Row $i: Insufficient columns (${row.length})');
-          print(
+          AppLogger.debug(
             'Skipping row $i: Insufficient columns (${row.length})',
-          ); // Debug print
+          );
           continue; // Skip incomplete rows
         }
 
@@ -300,9 +301,9 @@ class CSVImportService {
         final description = cell(row, 'description');
         final category = cell(row, 'category');
 
-        print(
+        AppLogger.debug(
           'Parsed values - Date: $dateStr, Account: $accountName, Type: $type, Amount: $amountStrRaw',
-        ); // Debug print
+        );
 
         // More flexible for_whom matching
         String? forWhom;
@@ -327,12 +328,12 @@ class CSVImportService {
         try {
           final amtStr = normalizeAmount(amountStrRaw);
           amount = double.parse(amtStr);
-          print('Parsed amount successfully: $amount'); // Debug print
+          AppLogger.debug('Parsed amount successfully: $amount');
         } catch (e) {
           skippedRows.add('Row $i: Invalid amount: $amountStrRaw');
-          print(
+          AppLogger.debug(
             'Skipping row $i: Invalid amount: $amountStrRaw, Error: $e',
-          ); // Debug print
+          );
           continue; // Skip rows with invalid amounts
         }
 
@@ -376,28 +377,28 @@ class CSVImportService {
           notes: null,
         );
 
-        print(
+        AppLogger.debug(
           'Created transaction: ID=${transaction.id}, Account=${account.name}, Amount=$amount, Type=$type, Date=$transactionDate',
-        ); // Debug print
+        );
 
         transactions.add(transaction);
-        print(
+        AppLogger.debug(
           'Transactions list now has ${transactions.length} items',
-        ); // Debug print
+        );
       } catch (e) {
         // Skip invalid rows and continue
-        print('Error processing row $i: $e'); // Debug print
+        AppLogger.error('Error processing row $i', e);
         skippedRows.add('Row $i: Error processing - $e');
         continue;
       }
     }
 
     // Debug information
-    print(
+    AppLogger.info(
       'Processed ${csvData.length - 1} rows, created ${transactions.length} transactions',
     );
     if (skippedRows.isNotEmpty) {
-      print('Skipped rows: $skippedRows');
+      AppLogger.warning('Skipped rows: $skippedRows');
     }
 
     return transactions;

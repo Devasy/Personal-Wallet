@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../models/transaction.dart';
 import '../models/account.dart';
 import '../models/currency.dart';
+import '../utils/logger.dart';
 
 class DatabaseService {
   static const _databaseName = 'expense_tracker.db';
@@ -225,11 +226,11 @@ class DatabaseService {
   Future<String> insertTransaction(Transaction transaction) async {
     final db = await database;
 
-    print('DEBUG: Inserting transaction:');
-    print('  Account ID: ${transaction.accountId}');
-    print('  Description: ${transaction.description}');
-    print('  Amount: ${transaction.convertedAmount}');
-    print('  Is Debit: ${transaction.isDebit}');
+    AppLogger.debug('Inserting transaction:');
+    AppLogger.debug('  Account ID: ${transaction.accountId}');
+    AppLogger.debug('  Description: ${transaction.description}');
+    AppLogger.debug('  Amount: ${transaction.convertedAmount}');
+    AppLogger.debug('  Is Debit: ${transaction.isDebit}');
 
     await db.insert('transactions', transaction.toMap());
 
@@ -460,11 +461,11 @@ class DatabaseService {
     // Balance = initial balance + income - expenses
     final balance = initialBalance + totalIncome - totalExpense;
 
-    print('DEBUG: Updating balance for account $accountName ($accountId)');
-    print('  Initial balance: $initialBalance');
-    print('  Total income: $totalIncome');
-    print('  Total expense: $totalExpense');
-    print('  New balance: $balance');
+    AppLogger.debug('Updating balance for account $accountName ($accountId)');
+    AppLogger.debug('  Initial balance: $initialBalance');
+    AppLogger.debug('  Total income: $totalIncome');
+    AppLogger.debug('  Total expense: $totalExpense');
+    AppLogger.debug('  New balance: $balance');
 
     await db.update(
       'accounts',
@@ -492,7 +493,7 @@ class DatabaseService {
   ) async {
     final db = await database;
 
-    print('DEBUG: Setting balance for account "$accountName" to $balance');
+    AppLogger.debug('Setting balance for account "$accountName" to $balance');
 
     // Get the first account with this name (in case there are duplicates)
     final accounts = await db.query(
@@ -510,9 +511,9 @@ class DatabaseService {
         where: 'id = ?',
         whereArgs: [accountId],
       );
-      print('DEBUG: Updated account $accountId with name "$accountName"');
+      AppLogger.debug('Updated account $accountId with name "$accountName"');
     } else {
-      print('WARNING: No account found with name "$accountName"');
+      AppLogger.warning('No account found with name "$accountName"');
     }
   }
 
@@ -523,7 +524,7 @@ class DatabaseService {
   ) async {
     final db = await database;
 
-    print(
+    AppLogger.debug(
       'DEBUG: Setting balance from CSV for account "$accountName" to $csvBalance',
     );
 
@@ -559,11 +560,11 @@ class DatabaseService {
       // The initial balance is the difference between CSV balance and computed balance
       final initialBalance = csvBalance - computedBalance;
 
-      print(
+      AppLogger.debug(
         'DEBUG: CSV balance: $csvBalance, Computed from transactions: $computedBalance',
       );
-      print('DEBUG: Calculated initial balance: $initialBalance');
-      print(
+      AppLogger.debug('Calculated initial balance: $initialBalance');
+      AppLogger.debug(
         'DEBUG: Verification: $initialBalance + $totalIncome - $totalExpense = ${initialBalance + totalIncome - totalExpense} (should equal $csvBalance)',
       );
 
@@ -573,17 +574,17 @@ class DatabaseService {
         where: 'id = ?',
         whereArgs: [accountId],
       );
-      print(
+      AppLogger.debug(
         'DEBUG: Updated account $accountId with CSV balance $csvBalance and initial balance $initialBalance',
       );
     } else {
-      print('WARNING: No account found with name "$accountName"');
+      AppLogger.warning('No account found with name "$accountName"');
     }
   }
 
   // Method to clean up the database - removes duplicates and fixes balances
   Future<void> cleanupDatabase() async {
-    print('DEBUG: Starting database cleanup...');
+    AppLogger.debug('Starting database cleanup...');
 
     // 1. Remove duplicate accounts
     await removeDuplicateAccounts();
@@ -594,7 +595,7 @@ class DatabaseService {
       await _updateAccountBalance(account.id);
     }
 
-    print('DEBUG: Database cleanup completed');
+    AppLogger.debug('Database cleanup completed');
   }
 
   // Clean up duplicate accounts (keep the first one found)
@@ -613,14 +614,14 @@ class DatabaseService {
     // Remove duplicates (keep the first one)
     for (final entry in accountsByName.entries) {
       if (entry.value.length > 1) {
-        print(
+        AppLogger.debug(
           'DEBUG: Found ${entry.value.length} accounts with name "${entry.key}"',
         );
 
         // Keep the first account, delete the rest
         for (int i = 1; i < entry.value.length; i++) {
           final duplicateAccount = entry.value[i];
-          print(
+          AppLogger.debug(
             'DEBUG: Removing duplicate account ${duplicateAccount.id} (${duplicateAccount.name})',
           );
 

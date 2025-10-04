@@ -66,12 +66,16 @@ class TransactionProvider with ChangeNotifier {
     _setError(null);
 
     try {
+      // Get account to fetch its currency
+      final account = await _databaseService.getAccount(accountId);
+      final accountCurrency = account?.currencyCode ?? 'USD'; // fallback to USD
+
       final transaction = Transaction(
         id: _uuid.v4(),
         accountId: accountId,
         description: description,
         amount: amount,
-        originalCurrency: 'USD', // TODO: Get from account
+        originalCurrency: accountCurrency, // Use account's currency
         convertedAmount: amount,
         category: category,
         forWhom: forWhom,

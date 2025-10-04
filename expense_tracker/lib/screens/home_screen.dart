@@ -8,8 +8,8 @@ import '../widgets/transaction_list_item.dart';
 import '../widgets/monthly_chart.dart';
 import '../widgets/net_worth_card.dart';
 import '../widgets/add_expense_modal.dart';
+import '../widgets/smart_animated_fab.dart';
 import 'sms_review_screen.dart';
-import 'sms_settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,12 +19,20 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final ScrollController _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadData();
     });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -65,31 +73,12 @@ class _HomeScreenState extends State<HomeScreen> {
             },
             tooltip: 'SMS Import',
           ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              switch (value) {
-                case 'sms_settings':
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const SmsSettingsScreen(),
-                    ),
-                  );
-                  break;
-              }
+          IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: () {
+              Navigator.pushNamed(context, '/settings');
             },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'sms_settings',
-                child: Row(
-                  children: [
-                    Icon(Icons.settings),
-                    SizedBox(width: 8),
-                    Text('SMS Settings'),
-                  ],
-                ),
-              ),
-            ],
+            tooltip: 'Settings',
           ),
         ],
       ),
@@ -120,7 +109,10 @@ class _HomeScreenState extends State<HomeScreen> {
             }
 
             return SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+              controller: _scrollController,
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,16 +207,23 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: "home_fab",
+      floatingActionButton: SmartAnimatedFAB(
+        scrollController: _scrollController,
         onPressed: () => _showAddTransactionDialog(),
         icon: const Icon(Icons.add),
-        label: const Text('Add Expense'),
+        label: 'Add Expense',
+        heroTag: "home_fab",
       ),
     );
   }
 
   void _showTransactionDetails(Transaction transaction) {
+    final accountProvider = Provider.of<AccountProvider>(
+      context,
+      listen: false,
+    );
+    final account = accountProvider.getAccountById(transaction.accountId);
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -234,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Amount: ${AppUtils.formatCurrency(transaction.convertedAmount)}',
+              'Amount: ${AppUtils.formatAccountCurrency(transaction.amount, account?.currencyCode ?? transaction.originalCurrency)}',
             ),
             Text('Category: ${transaction.category}'),
             Text('Date: ${AppUtils.formatDateTime(transaction.timestamp)}'),

@@ -1,4 +1,5 @@
 import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
+import '../utils/logger.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/sms_message.dart' as app_models;
 
@@ -31,7 +32,7 @@ class SmsReaderService {
 
       return result;
     } catch (e) {
-      print('Error reading SMS messages: $e');
+      AppLogger.debug('Error reading SMS messages: $e');
       return [];
     }
   }
@@ -63,7 +64,7 @@ class SmsReaderService {
 
       return result;
     } catch (e) {
-      print('Error reading SMS messages from $sender: $e');
+      AppLogger.debug('Error reading SMS messages from $sender: $e');
       return [];
     }
   }
@@ -95,7 +96,7 @@ class SmsReaderService {
 
       return result;
     } catch (e) {
-      print('Error reading recent SMS messages: $e');
+      AppLogger.debug('Error reading recent SMS messages: $e');
       return [];
     }
   }
@@ -129,7 +130,7 @@ class SmsReaderService {
 
       return result;
     } catch (e) {
-      print('Error searching SMS messages: $e');
+      AppLogger.debug('Error searching SMS messages: $e');
       return [];
     }
   }
@@ -173,7 +174,7 @@ class SmsReaderService {
       final status = await Permission.sms.status;
       return status.isGranted;
     } catch (e) {
-      print('Error checking SMS permission: $e');
+      AppLogger.debug('Error checking SMS permission: $e');
       return false;
     }
   }
@@ -184,7 +185,7 @@ class SmsReaderService {
       final status = await Permission.sms.request();
       return status.isGranted;
     } catch (e) {
-      print('Error requesting SMS permission: $e');
+      AppLogger.debug('Error requesting SMS permission: $e');
       return false;
     }
   }
@@ -222,7 +223,7 @@ class SmsReaderService {
 
       return result;
     } catch (e) {
-      print('Error reading inbox messages: $e');
+      AppLogger.debug('Error reading inbox messages: $e');
       return [];
     }
   }
@@ -261,7 +262,7 @@ class SmsReaderService {
 
       return result;
     } catch (e) {
-      print('Error reading SMS messages in date range: $e');
+      AppLogger.debug('Error reading SMS messages in date range: $e');
       return [];
     }
   }
@@ -309,16 +310,24 @@ class SmsReaderService {
     }).toList();
   }
 
-  /// Get recent bank SMS messages (last 30 days)
-  Future<List<app_models.SmsMessage>> getRecentBankSms({int? limit}) async {
-    final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
-    final allMessages = await getSmsInDateRange(
-      start: thirtyDaysAgo,
-      end: DateTime.now(),
-      limit: limit,
-    );
-
-    return filterBankSms(allMessages);
+  /// Get recent bank SMS messages (configurable days, default to all messages)
+  Future<List<app_models.SmsMessage>> getRecentBankSms({
+    int? limit,
+    int? daysBack,
+  }) async {
+    if (daysBack != null) {
+      final startDate = DateTime.now().subtract(Duration(days: daysBack));
+      final allMessages = await getSmsInDateRange(
+        start: startDate,
+        end: DateTime.now(),
+        limit: limit,
+      );
+      return filterBankSms(allMessages);
+    } else {
+      // Get all bank SMS messages without date filtering
+      final allMessages = await getAllSmsMessages(limit: limit);
+      return filterBankSms(allMessages);
+    }
   }
 
   /// Check if SMS reading is supported on this device
@@ -328,7 +337,7 @@ class SmsReaderService {
       await _query.querySms(kinds: [SmsQueryKind.inbox], count: 1);
       return true;
     } catch (e) {
-      print('SMS reading not supported: $e');
+      AppLogger.debug('SMS reading not supported: $e');
       return false;
     }
   }
