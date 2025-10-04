@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:provider/provider.dart' as provider_pkg;
-import '../providers/account_provider.dart';
-import '../providers/transaction_provider.dart' as old_provider;
 import '../core/providers/transaction_provider.dart';
-import '../models/transaction.dart';
+import '../core/providers/account_provider.dart';
+import '../models/transaction.dart';import '../models/account.dart';
 import '../utils/app_utils.dart';
 import '../widgets/transaction_list_item.dart';
-import '../widgets/monthly_chart.dart';
 import '../widgets/net_worth_card.dart';
 import '../widgets/add_expense_modal.dart';
 import '../widgets/smart_animated_fab.dart';
@@ -36,38 +33,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Riverpod auto-loads on mount, but we'll load accounts manually
-      _loadAccounts();
-    });
-  }
-
-  @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadAccounts() async {
-    final accountProvider = provider_pkg.Provider.of<AccountProvider>(
-      context,
-      listen: false,
-    );
-    await accountProvider.loadAccounts();
-  }
-
   Future<void> _onRefresh() async {
-    // Invalidate the transaction provider to trigger reload
+    // Invalidate both providers to trigger reload
     ref.invalidate(transactionNotifierProvider);
-    await _loadAccounts();
+    ref.invalidate(accountNotifierProvider);
   }
 
   @override
   Widget build(BuildContext context) {
-    // Watch the transaction provider - automatically handles loading/error/data states
+    // Watch providers - automatically handles loading/error/data states
     final transactionsAsync = ref.watch(transactionNotifierProvider);
+    final accountsAsync = ref.watch(accountNotifierProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -103,31 +84,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _onRefresh,
-        child: provider_pkg.Consumer<AccountProvider>(
-          builder: (context, accountProvider, child) {
-            // Handle account provider loading/error states (old Provider)
-            if (accountProvider.isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            if (accountProvider.error != null) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error, size: 64, color: Colors.red),
-                    const SizedBox(height: 16),
-                    Text(accountProvider.error!),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _loadAccounts,
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              );
-            }
-
+        child: AsyncValueWidget<List<Account>>(
+          value: accountsAsync,
+          data: (accounts) {
             // Use AsyncValueWidget for transactions (Riverpod)
             return AsyncValueWidget<List<Transaction>>(
               value: transactionsAsync,
@@ -145,11 +104,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Net Worth Card
-                      NetWorthCard(netWorth: accountProvider.netWorth),
+                      NetWorthCard(
+                        netWorth: accounts.fold<double>(
+                          0.0,
+                          (sum, acc) => sum + acc.balance,
+                        ),
+                      ),
 
                       const SizedBox(height: 24),
 
                       // Monthly Chart
+                      // TODO: Update MonthlyChart widget to use Riverpod
                       Card(
                         child: Padding(
                           padding: const EdgeInsets.all(16),
@@ -161,21 +126,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                               const SizedBox(height: 16),
-                              SizedBox(
+                              const SizedBox(
                                 height: 200,
-                                child:
-                                    provider_pkg.Consumer<
-                                      old_provider.TransactionProvider
-                                    >(
-                                      builder: (context, transactionProvider, _) {
-                                        // MonthlyChart still uses old TransactionProvider
-                                        // Will be updated in Step 4
-                                        return MonthlyChart(
-                                          transactionProvider:
-                                              transactionProvider,
-                                        );
-                                      },
-                                    ),
+                                child: Center(
+                                  child: Text('Chart temporarily disabled'),
+                                ),
                               ),
                             ],
                           ),
@@ -227,15 +182,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         )
                       else
                         ...recentTransactions.map((transaction) {
-                          final account = accountProvider.getAccountById(
-                            transaction.accountId,
+                          final account = accounts.firstWhere(
+                            (acc) => acc.id == transaction.accountId,
+                            orElse: () => Account(
+                              id: 'unknown',
+                              name: 'Unknown Account',
+                              type: AccountType.cash,
+                              balance: 0.0,
+                              currencyCode: 'USD',
+                              color: 0xFF808080,
+                              createdAt: DateTime.now(),
+                            ),
                           );
                           return TransactionListItem(
                             transaction: transaction,
                             account: account,
                             onTap: () => _showTransactionDetails(
                               transaction,
-                              accountProvider,
+                              accounts,
                             ),
                             onEdit: null, // Not editable from home screen
                             onDelete: null, // Not deletable from home screen
@@ -274,9 +238,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _showTransactionDetails(
     Transaction transaction,
-    AccountProvider accountProvider,
+    List<Account> accounts,
   ) {
-    final account = accountProvider.getAccountById(transaction.accountId);
+    final account = accounts.firstWhere(
+      (acc) => acc.id == transaction.accountId,
+      orElse: () => Account(
+        id: 'unknown',
+        name: 'Unknown Account',
+        type: AccountType.cash,
+        balance: 0.0,
+        currencyCode: 'USD',
+        color: 0xFF808080,
+        createdAt: DateTime.now(),
+      ),
+    );
 
     showDialog(
       context: context,
@@ -287,7 +262,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Amount: ${AppUtils.formatAccountCurrency(transaction.amount, account?.currencyCode ?? transaction.originalCurrency)}',
+              'Amount: ${AppUtils.formatAccountCurrency(transaction.amount, account.currencyCode)}',
             ),
             Text('Category: ${transaction.category}'),
             Text('Date: ${AppUtils.formatDateTime(transaction.timestamp)}'),
@@ -316,6 +291,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     // Refresh using Riverpod invalidation
     ref.invalidate(transactionNotifierProvider);
-    await _loadAccounts();
+    ref.invalidate(accountNotifierProvider);
   }
 }
