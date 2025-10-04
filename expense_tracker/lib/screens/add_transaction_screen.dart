@@ -527,7 +527,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
     });
 
     try {
-      final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
+      final transactionNotifier = ref.read(
+        transactionNotifierProvider.notifier,
+      );
 
       final DateTime combinedDateTime = DateTime(
         _selectedDate.year,

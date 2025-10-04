@@ -550,7 +550,9 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     try {
       // Get data from Riverpod providers
       final accounts = await ref.read(accountNotifierProvider.future);
-      final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
+      final transactionNotifier = ref.read(
+        transactionNotifierProvider.notifier,
+      );
 
       // Get default account (first available account)
       if (accounts.isEmpty) {

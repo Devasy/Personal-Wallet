@@ -51,7 +51,9 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
     });
   }
 
-  List<Transaction> _getFilteredTransactions(List<Transaction> allTransactions) {
+  List<Transaction> _getFilteredTransactions(
+    List<Transaction> allTransactions,
+  ) {
     // First filter by account if specified
     final accountFilteredTransactions = widget.accountId != null
         ? allTransactions
@@ -174,7 +176,7 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
       body: Consumer(
         builder: (context, ref, child) {
           final transactionsAsync = ref.watch(transactionNotifierProvider);
-          
+
           return transactionsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, stack) => Center(
@@ -186,14 +188,17 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
                   Text(error.toString()),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () => ref.invalidate(transactionNotifierProvider),
+                    onPressed: () =>
+                        ref.invalidate(transactionNotifierProvider),
                     child: const Text('Retry'),
                   ),
                 ],
               ),
             ),
             data: (transactions) {
-              final filteredTransactions = _getFilteredTransactions(transactions);
+              final filteredTransactions = _getFilteredTransactions(
+                transactions,
+              );
 
               return Column(
                 children: [
@@ -222,10 +227,16 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
                             },
                             child: Consumer(
                               builder: (context, ref, child) {
-                                final accountsAsync = ref.watch(accountNotifierProvider);
+                                final accountsAsync = ref.watch(
+                                  accountNotifierProvider,
+                                );
                                 return accountsAsync.when(
-                                  loading: () => const Center(child: CircularProgressIndicator()),
-                                  error: (error, stack) => Center(child: Text('Error loading accounts')),
+                                  loading: () => const Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                  error: (error, stack) => Center(
+                                    child: Text('Error loading accounts'),
+                                  ),
                                   data: (accounts) => EnhancedTransactionList(
                                     scrollController: _scrollController,
                                     transactions: filteredTransactions,
@@ -323,7 +334,9 @@ class _ExpenseScreenState extends ConsumerState<ExpenseScreen> {
       transaction: transaction,
       onConfirm: () async {
         try {
-          final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
+          final transactionNotifier = ref.read(
+            transactionNotifierProvider.notifier,
+          );
           await transactionNotifier.deleteTransaction(transaction.id);
 
           if (mounted) {

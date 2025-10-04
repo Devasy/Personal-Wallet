@@ -233,69 +233,71 @@ class _CSVExportWidgetState extends ConsumerState<CSVExportWidget> {
               data: (accounts) {
                 List<Transaction> filteredTransactions = transactions;
 
-        // Apply filters based on selection
-        if (_selectedExportType == 'Date Range' &&
-            (_fromDate != null || _toDate != null)) {
-          filteredTransactions = transactions.where((transaction) {
-            final transactionDate = transaction.timestamp;
-            final afterFromDate =
-                _fromDate == null ||
-                transactionDate.isAfter(_fromDate!) ||
-                transactionDate.isAtSameMomentAs(_fromDate!);
-            final beforeToDate =
-                _toDate == null ||
-                transactionDate.isBefore(_toDate!) ||
-                transactionDate.isAtSameMomentAs(_toDate!);
-            return afterFromDate && beforeToDate;
-          }).toList();
-        }
+                // Apply filters based on selection
+                if (_selectedExportType == 'Date Range' &&
+                    (_fromDate != null || _toDate != null)) {
+                  filteredTransactions = transactions.where((transaction) {
+                    final transactionDate = transaction.timestamp;
+                    final afterFromDate =
+                        _fromDate == null ||
+                        transactionDate.isAfter(_fromDate!) ||
+                        transactionDate.isAtSameMomentAs(_fromDate!);
+                    final beforeToDate =
+                        _toDate == null ||
+                        transactionDate.isBefore(_toDate!) ||
+                        transactionDate.isAtSameMomentAs(_toDate!);
+                    return afterFromDate && beforeToDate;
+                  }).toList();
+                }
 
-        final stats = CSVExportService.getExportStats(
-          filteredTransactions,
-          accounts,
-        );
+                final stats = CSVExportService.getExportStats(
+                  filteredTransactions,
+                  accounts,
+                );
 
-        return Card(
-          color: Theme.of(context).colorScheme.surfaceContainerLowest,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Export Preview',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                _buildStatRow('Transactions:', '${stats['totalTransactions']}'),
-                _buildStatRow('Accounts:', '${stats['accountCount']}'),
-                if (_selectedExportType != 'Accounts Only') ...[
-                  _buildStatRow(
-                    'Total Income:',
-                    '\$${stats['totalIncome'].toStringAsFixed(2)}',
+                return Card(
+                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Export Preview',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 8),
+                        _buildStatRow(
+                          'Transactions:',
+                          '${stats['totalTransactions']}',
+                        ),
+                        _buildStatRow('Accounts:', '${stats['accountCount']}'),
+                        if (_selectedExportType != 'Accounts Only') ...[
+                          _buildStatRow(
+                            'Total Income:',
+                            '\$${stats['totalIncome'].toStringAsFixed(2)}',
+                          ),
+                          _buildStatRow(
+                            'Total Expense:',
+                            '\$${stats['totalExpense'].toStringAsFixed(2)}',
+                          ),
+                          _buildStatRow(
+                            'Net Amount:',
+                            '\$${stats['netAmount'].toStringAsFixed(2)}',
+                          ),
+                        ],
+                        if (stats['dateRange'] != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Date Range: ${DateFormat('MMM dd, yyyy').format(stats['dateRange']['from'])} - ${DateFormat('MMM dd, yyyy').format(stats['dateRange']['to'])}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                  _buildStatRow(
-                    'Total Expense:',
-                    '\$${stats['totalExpense'].toStringAsFixed(2)}',
-                  ),
-                  _buildStatRow(
-                    'Net Amount:',
-                    '\$${stats['netAmount'].toStringAsFixed(2)}',
-                  ),
-                ],
-                if (stats['dateRange'] != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Date Range: ${DateFormat('MMM dd, yyyy').format(stats['dateRange']['from'])} - ${DateFormat('MMM dd, yyyy').format(stats['dateRange']['to'])}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
+                );
               },
             );
           },

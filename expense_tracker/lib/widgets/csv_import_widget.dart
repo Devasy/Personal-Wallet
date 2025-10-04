@@ -571,7 +571,9 @@ class _CSVImportWidgetState extends ConsumerState<CSVImportWidget> {
     });
 
     try {
-      final transactionNotifier = ref.read(transactionNotifierProvider.notifier);
+      final transactionNotifier = ref.read(
+        transactionNotifierProvider.notifier,
+      );
       final accountNotifier = ref.read(accountNotifierProvider.notifier);
 
       // 1) Remove demo/sample data (default_account) if present
@@ -582,7 +584,8 @@ class _CSVImportWidgetState extends ConsumerState<CSVImportWidget> {
       final currentAccounts = await ref.read(accountNotifierProvider.future);
       for (final account in _parsedAccounts) {
         final existsByName = currentAccounts.any(
-          (a) => a.name.toLowerCase().trim() == account.name.toLowerCase().trim()
+          (a) =>
+              a.name.toLowerCase().trim() == account.name.toLowerCase().trim(),
         );
         if (!existsByName) {
           await accountNotifier.addAccount(
@@ -600,8 +603,7 @@ class _CSVImportWidgetState extends ConsumerState<CSVImportWidget> {
 
       // Build a name->id map for final account IDs
       final Map<String, String> nameToId = {
-        for (final a in updatedAccounts)
-          a.name.toLowerCase().trim(): a.id,
+        for (final a in updatedAccounts) a.name.toLowerCase().trim(): a.id,
       };
 
       // 3) Import transactions mapped to final account IDs by account name

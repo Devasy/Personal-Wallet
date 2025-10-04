@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/providers/transaction_provider.dart';
 import '../core/providers/account_provider.dart';
-import '../models/transaction.dart';import '../models/account.dart';
+import '../models/transaction.dart';
+import '../models/account.dart';
 import '../utils/app_utils.dart';
 import '../widgets/transaction_list_item.dart';
 import '../widgets/net_worth_card.dart';
@@ -197,10 +198,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           return TransactionListItem(
                             transaction: transaction,
                             account: account,
-                            onTap: () => _showTransactionDetails(
-                              transaction,
-                              accounts,
-                            ),
+                            onTap: () =>
+                                _showTransactionDetails(transaction, accounts),
                             onEdit: null, // Not editable from home screen
                             onDelete: null, // Not deletable from home screen
                           );
