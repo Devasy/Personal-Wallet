@@ -1,0 +1,8 @@
+account_name,account_type,starting_balance,current_balance,currency,created_date
+HDFC Savings,Bank Account,50000,48750,INR,2024-01-01
+ICICI Credit Card,Credit Card,0,-12000,INR,2024-01-01
+Paytm Wallet,Digital Wallet,5000,3450,INR,2024-02-15
+Amazon Pay,Digital Wallet,2000,1050,INR,2024-03-01
+Google Pay,Digital Wallet,1000,119,INR,2024-03-01
+Zomato Pay,Digital Wallet,500,250,INR,2024-04-01
+Cash,Cash,10000,6870,INR,2024-01-01

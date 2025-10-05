@@ -1,0 +1,106 @@
+Date,Account,Type,Amount,Description,Category,For_Whom,Balance,Is_Closed,Group_ID,UPI_Type,UPI_Recipient
+2025-07-01,HDFC Savings,credit,85000,Salary Credit - July 2024,Income,Self,85000.00,FALSE,,,
+2025-07-01,HDFC Savings,debit,20000,Rent Payment - Brookfield Apartments,Housing,Self,65000.00,FALSE,,,
+2025-07-02,HDFC Savings,debit,1850,Electricity Bill - BESCOM July,Bills,Self,63150.00,FALSE,,,
+2025-07-02,Paytm Wallet,debit,320,Breakfast - Starbucks Coffee,Food,Self,4680.00,FALSE,,P2M,Starbucks Coffee
+2025-07-03,HDFC Savings,debit,3200,Grocery Shopping - DMart Weekly,Shopping,Family,59950.00,FALSE,,P2M,DMART
+2025-07-03,Google Pay,debit,180,Metro Card Recharge,Transport,Self,820.00,FALSE,,P2M,DELHI METRO
+2025-07-04,HDFC Savings,debit,250,Coffee with Team,Food,Office colleauges,59700.00,FALSE,,P2A,RAHUL SHARMA
+2025-07-05,Paytm Wallet,debit,150,Ola Cab to Office,Transport,Self,4530.00,FALSE,,P2M,OLA CABS
+2025-07-06,HDFC Savings,debit,2500,Gym Membership - Gold's Gym,Bills,Self,57200.00,FALSE,,P2M,GOLDS GYM
+2025-07-07,ICICI Credit Card,debit,899,Dominos Pizza Dinner,Food,Family,899.00,FALSE,,P2M,DOMINOS PIZZA
+2025-07-08,Amazon Pay,debit,1299,Book Purchase - Amazon,Shopping,Self,701.00,FALSE,,P2M,AMAZON RETAIL
+2025-07-09,HDFC Savings,debit,666,Jio Mobile Recharge - 84 days,Bills,Self,56534.00,FALSE,,P2M,JIO PREPAID
+2025-07-10,Google Pay,debit,50,Tea Stall,Food,Self,770.00,FALSE,,,
+2025-07-11,HDFC Savings,debit,1200,Medicine - Apollo Pharmacy,Bills,Family,55334.00,FALSE,,P2M,APOLLO PHARMACY
+2025-07-12,Paytm Wallet,debit,450,Lunch - Swiggy Order,Food,Self,4080.00,FALSE,,P2M,SWIGGY
+2025-07-13,HDFC Savings,debit,3000,Investment - Groww Mutual Fund,Investment,Self,52334.00,FALSE,,P2M,ICCL GROWW
+2025-07-14,ICICI Credit Card,debit,2800,Clothing - Myntra Shopping,Shopping,Self,3699.00,FALSE,,P2M,MYNTRA
+2025-07-15,Google Pay,debit,300,Haircut - Local Salon,Daily,Self,470.00,FALSE,,P2A,SURESH SALOON
+2025-07-16,HDFC Savings,debit,2500,Petrol - Indian Oil,Transport,Self,49834.00,FALSE,,P2M,INDIAN OIL
+2025-07-17,Paytm Wallet,debit,180,Movie Snacks,Entertainment,Friends,3900.00,FALSE,,P2M,INOX CINEMA
+2025-07-18,HDFC Savings,debit,800,Movie Tickets - BookMyShow,Entertainment,Friends,49034.00,FALSE,,P2M,BOOKMYSHOW
+2025-07-19,HDFC Savings,credit,5000,Freelance Project Payment,Income,Self,54034.00,FALSE,,P2A,RAJESH KUMAR
+2025-07-20,ICICI Credit Card,debit,1599,Bluetooth Speaker - Flipkart,Shopping,Self,5298.00,FALSE,,P2M,FLIPKART
+2025-07-21,Google Pay,debit,250,Dinner - Local Restaurant,Food,Friends,220.00,FALSE,,P2A,DHABA EXPRESS
+2025-07-22,HDFC Savings,debit,1200,Water Purifier Service,Bills,Self,52834.00,FALSE,,,
+2025-07-23,Paytm Wallet,debit,350,Ice Cream - Baskin Robbins,Food,Family,3550.00,FALSE,,P2M,BASKIN ROBBINS
+2025-07-24,HDFC Savings,debit,500,Temple Donation,Personal,Self,52334.00,FALSE,,,
+2025-07-25,HDFC Savings,debit,1500,Gift for Birthday,Gift,Friends,50834.00,FALSE,,P2A,AMAZON GIFT
+2025-07-26,Google Pay,debit,120,Vegetables - Local Market,Shopping,Family,100.00,FALSE,,,
+2025-07-27,HDFC Savings,debit,189,YouTube Premium - Monthly,Entertainment,Self,50645.00,FALSE,,P2M,GOOGLE INDIA
+2025-07-28,Paytm Wallet,debit,280,Zomato Lunch Order,Food,Self,3270.00,FALSE,,P2M,ZOMATO LIMITED
+2025-07-29,HDFC Savings,debit,400,Car Washing Service,Transport,Self,50245.00,FALSE,,P2A,CAR CARE
+2025-07-30,ICICI Credit Card,debit,5500,Wireless Earbuds - Amazon,Shopping,Self,10798.00,FALSE,,P2M,AMAZON RETAIL
+2025-07-31,HDFC Savings,debit,1299,Broadband Bill - Airtel,Bills,Self,48946.00,FALSE,,P2M,AIRTEL BROADBAND
+2025-08-01,HDFC Savings,credit,87000,Salary Credit - August 2024,Income,Self,135946.00,FALSE,,,
+2025-08-01,HDFC Savings,debit,20000,Rent Payment - August,Housing,Self,115946.00,FALSE,,,
+2025-08-02,HDFC Savings,debit,1950,Electricity Bill - August,Bills,Self,113996.00,FALSE,,,
+2025-08-03,Paytm Wallet,debit,450,Breakfast Meeting,Food,Office colleauges,2820.00,FALSE,,P2A,CAFE COFFEE DAY
+2025-08-04,HDFC Savings,debit,3500,Grocery - BigBasket Order,Shopping,Family,110496.00,FALSE,,P2M,BIGBASKET
+2025-08-05,Google Pay,debit,200,Auto Rickshaw,Transport,Self,900.00,FALSE,,,
+2025-08-06,HDFC Savings,debit,2000,Investment - SIP Payment,Investment,Self,108496.00,FALSE,,P2M,GROWW
+2025-08-07,ICICI Credit Card,debit,1200,Pizza Hut Dinner,Food,Family,11998.00,FALSE,,P2M,PIZZA HUT
+2025-08-08,Paytm Wallet,debit,350,Office Lunch,Food,Self,2470.00,FALSE,,P2M,SWIGGY
+2025-08-09,HDFC Savings,debit,800,Doctor Consultation,Bills,Self,107696.00,FALSE,,P2A,DR SHARMA CLINIC
+2025-08-10,Amazon Pay,debit,680,Python Book - Amazon,Shopping,Self,21.00,FALSE,,P2M,AMAZON RETAIL
+2025-08-11,HDFC Savings,debit,599,Spotify Premium - Monthly,Entertainment,Self,107097.00,FALSE,,P2M,SPOTIFY INDIA
+2025-08-12,Google Pay,debit,150,Tea and Snacks,Food,Self,750.00,FALSE,,,
+2025-08-13,HDFC Savings,debit,3000,Petrol - Bharat Petroleum,Transport,Self,104097.00,FALSE,,P2M,BHARAT PETROLEUM
+2025-08-14,Paytm Wallet,debit,250,Movie Tickets - PVR,Entertainment,Friends,2220.00,FALSE,,P2M,PVR CINEMAS
+2025-08-15,HDFC Savings,credit,10000,Festival Bonus,Income,Self,114097.00,FALSE,,,
+2025-08-15,HDFC Savings,debit,2500,Clothes for Festival,Shopping,Self,111597.00,FALSE,,P2M,MYNTRA
+2025-08-16,ICICI Credit Card,debit,1800,Restaurant Dinner,Food,Family,13798.00,FALSE,,P2M,BARBEQUE NATION
+2025-08-17,Google Pay,debit,300,Snacks and Cold Drinks,Shopping,Self,450.00,FALSE,,,
+2025-08-18,HDFC Savings,debit,1500,Medicine - Monthly Stock,Bills,Family,110097.00,FALSE,,P2M,APOLLO PHARMACY
+2025-08-19,Paytm Wallet,debit,180,Ola Cab,Transport,Self,2040.00,FALSE,,P2M,OLA CABS
+2025-08-20,HDFC Savings,credit,3000,Dividend from Stocks,Income,Self,113097.00,FALSE,,,
+2025-08-21,HDFC Savings,debit,4500,Home Furniture - Pepperfry,Shopping,Family,108597.00,FALSE,,P2M,PEPPERFRY
+2025-08-22,Google Pay,debit,250,Vegetables Market,Shopping,Family,200.00,FALSE,,,
+2025-08-23,HDFC Savings,debit,350,Haircut and Shave,Daily,Self,108247.00,FALSE,,P2A,LAKME SALON
+2025-08-24,ICICI Credit Card,debit,950,Laptop Bag - Amazon,Shopping,Self,14748.00,FALSE,,P2M,AMAZON RETAIL
+2025-08-25,Paytm Wallet,debit,299,Zomato Gold Membership,Entertainment,Self,1741.00,FALSE,,P2M,ZOMATO LIMITED
+2025-08-26,HDFC Savings,debit,2200,Car Insurance - Renewal,Transport,Self,106047.00,FALSE,,P2M,HDFC ERGO
+2025-08-27,Google Pay,debit,180,Breakfast Dosa,Food,Self,20.00,FALSE,,P2A,ANNAPURNA DOSA
+2025-08-28,HDFC Savings,debit,800,Udemy Course - Web Dev,Shopping,Self,105247.00,FALSE,,P2M,UDEMY INDIA
+2025-08-29,Paytm Wallet,debit,350,Coffee and Pastry,Food,Friends,1391.00,FALSE,,P2M,STARBUCKS
+2025-08-30,HDFC Savings,debit,1200,Water Bill - Municipal,Bills,Self,104047.00,FALSE,,,
+2025-08-31,ICICI Credit Card,debit,1499,Amazon Prime - Annual,Entertainment,Self,16247.00,FALSE,,P2M,AMAZON PRIME
+2025-09-01,HDFC Savings,credit,87000,Salary Credit - September 2024,Income,Self,191047.00,FALSE,,,
+2025-09-01,HDFC Savings,debit,20000,Rent Payment - September,Housing,Self,171047.00,FALSE,,,
+2025-09-02,HDFC Savings,debit,2100,Electricity Bill - September,Bills,Self,168947.00,FALSE,,,
+2025-09-03,Paytm Wallet,debit,320,Morning Coffee,Food,Self,1071.00,FALSE,,P2M,CAFE COFFEE DAY
+2025-09-04,HDFC Savings,debit,4200,Grocery - DMart Monthly,Shopping,Family,164747.00,FALSE,,P2M,DMART
+2025-09-05,Google Pay,debit,500,Metro Pass Monthly,Transport,Self,520.00,FALSE,,P2M,METRO CARD
+2025-09-06,HDFC Savings,debit,3500,Investment - Mutual Fund,Investment,Self,161247.00,FALSE,,P2M,GROWW
+2025-09-07,ICICI Credit Card,debit,1200,Dinner at Dominos,Food,Family,17447.00,FALSE,,P2M,DOMINOS
+2025-09-08,Paytm Wallet,debit,280,Lunch Order - Swiggy,Food,Self,791.00,FALSE,,P2M,SWIGGY
+2025-09-09,HDFC Savings,debit,1100,Gas Cylinder - Indane,Bills,Family,160147.00,FALSE,,,
+2025-09-10,Amazon Pay,debit,1299,Fitness Band - Amazon,Shopping,Self,1720.00,FALSE,,P2M,AMAZON RETAIL
+2025-09-11,HDFC Savings,debit,3200,Petrol Fill-up,Transport,Self,156947.00,FALSE,,P2M,INDIAN OIL
+2025-09-12,Google Pay,debit,200,Vegetables Fresh,Shopping,Family,320.00,FALSE,,,
+2025-09-13,HDFC Savings,debit,950,Medicine - Prescription,Bills,Self,155997.00,FALSE,,P2M,APOLLO PHARMACY
+2025-09-14,Paytm Wallet,debit,450,Dinner - Local Dhaba,Food,Friends,341.00,FALSE,,P2A,PUNJAB DHABA
+2025-09-15,HDFC Savings,credit,8000,Freelance Work Payment,Income,Self,163997.00,FALSE,,P2A,CLIENT ABC
+2025-09-16,ICICI Credit Card,debit,2500,Shoes - Nike Store,Shopping,Self,19947.00,FALSE,,P2M,NIKE INDIA
+2025-09-17,Google Pay,debit,150,Tea Stall,Food,Self,170.00,FALSE,,,
+2025-09-18,HDFC Savings,debit,2800,Dentist Checkup,Bills,Self,161197.00,FALSE,,P2A,DENTAL CLINIC
+2025-09-19,Paytm Wallet,debit,350,Movie - PVR Gold,Entertainment,Friends,991.00,FALSE,,P2M,PVR CINEMAS
+2025-09-20,HDFC Savings,debit,1500,Birthday Gift Purchase,Gift,Friends,159697.00,FALSE,,P2M,FLIPKART
+2025-09-21,Google Pay,debit,250,Snacks Shopping,Shopping,Self,920.00,FALSE,,,
+2025-09-22,HDFC Savings,debit,189,Netflix Subscription,Entertainment,Family,159508.00,FALSE,,P2M,NETFLIX INDIA
+2025-09-23,ICICI Credit Card,debit,3500,Laptop Accessories,Shopping,Self,23447.00,FALSE,,P2M,AMAZON RETAIL
+2025-09-24,Paytm Wallet,debit,180,Auto to Station,Transport,Self,811.00,FALSE,,,
+2025-09-25,HDFC Savings,debit,1299,Broadband - September,Bills,Self,158209.00,FALSE,,P2M,AIRTEL
+2025-09-26,Google Pay,debit,300,Haircut,Daily,Self,620.00,FALSE,,P2A,SALON
+2025-09-27,HDFC Savings,debit,800,Book - Technical,Shopping,Self,157409.00,FALSE,,P2M,AMAZON
+2025-09-28,Paytm Wallet,debit,450,Zomato Dinner,Food,Self,361.00,FALSE,,P2M,ZOMATO LIMITED
+2025-09-29,HDFC Savings,debit,2500,Gym Fee - Monthly,Bills,Self,154909.00,FALSE,,P2M,GOLDS GYM
+2025-09-30,ICICI Credit Card,debit,1800,Restaurant - Team Dinner,Food,Office colleauges,25247.00,FALSE,,P2M,BARBEQUE NATION
+2025-10-01,HDFC Savings,credit,89000,Salary Credit - October 2024,Income,Self,243909.00,FALSE,,,
+2025-10-01,HDFC Savings,debit,20000,Rent Payment - October,Housing,Self,223909.00,FALSE,,,
+2025-10-02,HDFC Savings,debit,2250,Electricity Bill - October,Bills,Self,221659.00,FALSE,,,
+2025-10-03,Paytm Wallet,debit,350,Breakfast - Cafe,Food,Self,11.00,FALSE,,P2M,CAFE COFFEE DAY
+2025-10-03,Google Pay,credit,1000,Recharge from Salary Account,Transfer,Self,1620.00,FALSE,,,
+2025-10-03,HDFC Savings,debit,1000,Google Pay Transfer,Transfer,Self,220659.00,TRUE,,,
+2025-10-04,HDFC Savings,debit,3800,Grocery Shopping - Monthly,Shopping,Family,216859.00,FALSE,,P2M,BIGBASKET
