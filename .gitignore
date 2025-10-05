@@ -2,3 +2,7 @@ venv/
 __pycache__/
 node_modules/
 references/
+# Sensitive personal data files
+Bank Accounts - *.tsv
+labeled pw data.csv
+files_to_remove.txt
