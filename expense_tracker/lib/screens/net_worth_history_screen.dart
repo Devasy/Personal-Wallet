@@ -282,27 +282,56 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
 
     return Container(
       margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Total Net Worth Over Time',
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: colorScheme.primary.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
-          const SizedBox(height: 24),
-          SizedBox(
-            height: 250,
-            child: LineChart(
-              _createChartData(colorScheme),
-              duration: const Duration(milliseconds: 250),
-            ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                colorScheme.surfaceContainerHighest,
+                colorScheme.surfaceContainerHighest.withValues(alpha: 0.8),
+              ],
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Total Net Worth Over Time',
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                height: 250,
+                child: LineChart(
+                  _createChartData(colorScheme),
+                  duration: const Duration(milliseconds: 250),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -343,8 +372,9 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
         horizontalInterval: (maxY - minY) / 5,
         getDrawingHorizontalLine: (value) {
           return FlLine(
-            color: colorScheme.outline.withValues(alpha: 0.2),
+            color: colorScheme.outline.withValues(alpha: 0.15),
             strokeWidth: 1,
+            dashArray: [5, 5], // Dashed lines for elegance
           );
         },
       ),
@@ -354,11 +384,15 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
             showTitles: true,
             reservedSize: 60,
             getTitlesWidget: (value, meta) {
-              return Text(
-                _formatCurrency(value),
-                style: TextStyle(
-                  color: colorScheme.onSurface.withValues(alpha: 0.6),
-                  fontSize: 10,
+              return Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: Text(
+                  _formatCurrency(value),
+                  style: TextStyle(
+                    color: colorScheme.onSurface.withValues(alpha: 0.7),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               );
             },
@@ -381,8 +415,9 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
                 child: Text(
                   DateFormat('MMM').format(date),
                   style: TextStyle(
-                    color: colorScheme.onSurface.withValues(alpha: 0.6),
-                    fontSize: 10,
+                    color: colorScheme.onSurface.withValues(alpha: 0.7),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               );
@@ -399,15 +434,19 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
         LineChartBarData(
           spots: spots,
           isCurved: true,
+          curveSmoothness: 0.4, // Smoother curves
           color: colorScheme.primary,
-          barWidth: 3,
+          barWidth: 4, // Slightly thicker line
+          isStrokeCapRound: true, // Rounded line caps
           dotData: FlDotData(
             show: true,
             getDotPainter: (spot, percent, barData, index) {
+              // Highlight first and last dots
+              final isEdge = index == 0 || index == spots.length - 1;
               return FlDotCirclePainter(
-                radius: 4,
+                radius: isEdge ? 6 : 4,
                 color: colorScheme.primary,
-                strokeWidth: 2,
+                strokeWidth: isEdge ? 3 : 2,
                 strokeColor: colorScheme.surface,
               );
             },
@@ -416,19 +455,32 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
             show: true,
             gradient: LinearGradient(
               colors: [
-                colorScheme.primary.withValues(alpha: 0.3),
-                colorScheme.primary.withValues(alpha: 0.1),
+                colorScheme.primary.withValues(alpha: 0.35),
+                colorScheme.primary.withValues(alpha: 0.20),
+                colorScheme.primary.withValues(alpha: 0.08),
                 colorScheme.primary.withValues(alpha: 0.0),
               ],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
+              stops: const [0.0, 0.3, 0.7, 1.0],
             ),
+          ),
+          shadow: Shadow(
+            color: colorScheme.primary.withValues(alpha: 0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
           ),
         ),
       ],
       lineTouchData: LineTouchData(
+        enabled: true,
         touchTooltipData: LineTouchTooltipData(
-          getTooltipColor: (touchedSpot) => colorScheme.surfaceContainerHighest,
+          getTooltipColor: (touchedSpot) => colorScheme.primaryContainer,
+          tooltipPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
+          tooltipMargin: 8,
           getTooltipItems: (touchedSpots) {
             return touchedSpots.map((spot) {
               final index = spot.x.toInt();
@@ -441,15 +493,35 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
               final balanceStr = _formatCurrency(snapshot.totalBalance);
 
               return LineTooltipItem(
-                '$balanceStr\n$dateStr',
+                '$balanceStr\n',
                 TextStyle(
-                  color: colorScheme.onSurface,
+                  color: colorScheme.onPrimaryContainer,
                   fontWeight: FontWeight.bold,
+                  fontSize: 16,
                 ),
+                children: [
+                  TextSpan(
+                    text: dateStr,
+                    style: TextStyle(
+                      color: colorScheme.onPrimaryContainer.withValues(
+                        alpha: 0.8,
+                      ),
+                      fontWeight: FontWeight.normal,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
               );
             }).toList();
           },
         ),
+        touchCallback: (FlTouchEvent event, LineTouchResponse? response) {
+          // Add haptic feedback on touch
+          if (event is FlTapUpEvent && response?.lineBarSpots != null) {
+            // You can add HapticFeedback here if desired
+          }
+        },
+        handleBuiltInTouches: true,
       ),
     );
   }
