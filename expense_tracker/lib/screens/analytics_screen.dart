@@ -5,6 +5,7 @@ import '../providers/account_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../utils/app_utils.dart';
 import '../widgets/csv_export_widget.dart';
+import '../widgets/budgets_tab.dart';
 
 enum TimePeriod { oneMonth, sixMonths, ytd, max }
 
@@ -30,7 +31,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 1500),
       vsync: this,
@@ -139,6 +140,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
             Tab(icon: Icon(Icons.people), text: 'For Whom'),
             Tab(icon: Icon(Icons.trending_up), text: 'Trends'),
             Tab(icon: Icon(Icons.account_balance), text: 'Accounts'),
+            Tab(icon: Icon(Icons.savings), text: 'Budgets'),
           ],
         ),
       ),
@@ -151,6 +153,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 _buildForWhomAnalytics(),
                 _buildTrendsAnalytics(),
                 _buildAccountAnalytics(),
+                _buildBudgetsTab(),
               ],
             ),
     );
@@ -924,6 +927,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
 
     final index = category.hashCode % colors.length;
     return colors[index.abs()];
+  }
+
+  Widget _buildBudgetsTab() {
+    return const BudgetsTab();
   }
 
   void _showExportDialog() {

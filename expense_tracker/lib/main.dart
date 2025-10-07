@@ -5,6 +5,8 @@ import 'providers/transaction_provider.dart';
 import 'providers/account_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/currency_provider.dart';
+import 'providers/budget_provider.dart';
+import 'providers/gamification_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/expense_screen.dart';
 import 'screens/accounts_screen.dart';
@@ -13,6 +15,7 @@ import 'screens/settings_screen.dart';
 import 'screens/sms_settings_screen.dart';
 import 'screens/sms_review_screen.dart';
 import 'services/sms_service.dart';
+import 'services/database_service.dart';
 import 'core/animations/animations.dart';
 import 'services/haptic/haptic_service.dart';
 
@@ -30,6 +33,12 @@ class PersonalWalletApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider(create: (_) => AccountProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ChangeNotifierProvider(
+          create: (_) => BudgetProvider(DatabaseService()),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => GamificationProvider(DatabaseService()),
+        ),
         ChangeNotifierProxyProvider<SettingsProvider, CurrencyProvider>(
           create: (context) => CurrencyProvider(
             Provider.of<SettingsProvider>(context, listen: false),
