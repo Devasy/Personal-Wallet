@@ -31,7 +31,7 @@ dependencies:
   path_provider: ^2.1.4
   
   # Animations
-  animations: ^2.0.11
+  animations: ^2.1.0
   
   # Material You dynamic colors
   dynamic_color: ^1.7.0
