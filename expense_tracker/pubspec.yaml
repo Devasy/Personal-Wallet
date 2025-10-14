@@ -47,6 +47,7 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.1
+  sqflite_common_ffi: ^2.3.0  # For testing database on desktop
 
 flutter:
   uses-material-design: true
