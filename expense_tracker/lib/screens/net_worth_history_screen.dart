@@ -359,11 +359,27 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
       minY = 0;
     }
 
-    final spots = _snapshots.asMap().entries.map((entry) {
-      return FlSpot(entry.key.toDouble(), entry.value.totalBalance);
+    // Smooth data for dense charts (>30 data points)
+    final smoothedSnapshots = _smoothDataPoints(_snapshots);
+
+    // Use actual dates for X-axis instead of index-based positioning
+    // Get the date range
+    final firstDate = smoothedSnapshots.first.date;
+    final lastDate = smoothedSnapshots.last.date;
+    final totalDays = lastDate.difference(firstDate).inDays.toDouble();
+
+    // Convert snapshots to spots with date-based X values
+    final spots = smoothedSnapshots.map((snapshot) {
+      final daysSinceStart = snapshot.date
+          .difference(firstDate)
+          .inDays
+          .toDouble();
+      return FlSpot(daysSinceStart, snapshot.totalBalance);
     }).toList();
 
     return LineChartData(
+      minX: 0,
+      maxX: totalDays > 0 ? totalDays : 1,
       minY: minY,
       maxY: maxY,
       gridData: FlGridData(
@@ -402,18 +418,27 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
           sideTitles: SideTitles(
             showTitles: true,
             reservedSize: 32,
-            interval: _getBottomTitleInterval(),
+            interval: _getBottomTitleInterval(totalDays, smoothedSnapshots),
             getTitlesWidget: (value, meta) {
-              final index = value.toInt();
-              if (index < 0 || index >= _snapshots.length) {
+              // value is now days since start, not index
+              final daysSinceStart = value.toInt();
+              final targetDate = firstDate.add(Duration(days: daysSinceStart));
+
+              // Find the closest snapshot to this date
+              final snapshot = _findClosestSnapshot(
+                smoothedSnapshots,
+                targetDate,
+                firstDate,
+              );
+
+              if (snapshot == null) {
                 return const SizedBox.shrink();
               }
 
-              final date = _snapshots[index].date;
               return Padding(
                 padding: const EdgeInsets.only(top: 8.0),
                 child: Text(
-                  DateFormat('MMM').format(date),
+                  DateFormat('MMM').format(snapshot.date),
                   style: TextStyle(
                     color: colorScheme.onSurface.withValues(alpha: 0.7),
                     fontSize: 11,
@@ -434,19 +459,23 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
         LineChartBarData(
           spots: spots,
           isCurved: true,
-          curveSmoothness: 0.4, // Smoother curves
+          curveSmoothness: 0.35, // Smoother curves for better visual flow
+          preventCurveOverShooting:
+              true, // Prevent curve overshooting for cleaner look
           color: colorScheme.primary,
-          barWidth: 4, // Slightly thicker line
+          barWidth: 3, // Slightly thinner for elegance
           isStrokeCapRound: true, // Rounded line caps
           dotData: FlDotData(
-            show: true,
+            show:
+                smoothedSnapshots.length <=
+                30, // Only show dots when not too dense
             getDotPainter: (spot, percent, barData, index) {
               // Highlight first and last dots
               final isEdge = index == 0 || index == spots.length - 1;
               return FlDotCirclePainter(
-                radius: isEdge ? 6 : 4,
+                radius: isEdge ? 5 : 3,
                 color: colorScheme.primary,
-                strokeWidth: isEdge ? 3 : 2,
+                strokeWidth: isEdge ? 2.5 : 2,
                 strokeColor: colorScheme.surface,
               );
             },
@@ -455,20 +484,20 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
             show: true,
             gradient: LinearGradient(
               colors: [
-                colorScheme.primary.withValues(alpha: 0.35),
-                colorScheme.primary.withValues(alpha: 0.20),
-                colorScheme.primary.withValues(alpha: 0.08),
+                colorScheme.primary.withValues(alpha: 0.3),
+                colorScheme.primary.withValues(alpha: 0.15),
+                colorScheme.primary.withValues(alpha: 0.05),
                 colorScheme.primary.withValues(alpha: 0.0),
               ],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              stops: const [0.0, 0.3, 0.7, 1.0],
+              stops: const [0.0, 0.4, 0.75, 1.0],
             ),
           ),
           shadow: Shadow(
-            color: colorScheme.primary.withValues(alpha: 0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
+            color: colorScheme.primary.withValues(alpha: 0.25),
+            blurRadius: 6,
+            offset: const Offset(0, 3),
           ),
         ),
       ],
@@ -483,12 +512,21 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
           tooltipMargin: 8,
           getTooltipItems: (touchedSpots) {
             return touchedSpots.map((spot) {
-              final index = spot.x.toInt();
-              if (index < 0 || index >= _snapshots.length) {
+              // spot.x is now days since start, not index
+              final daysSinceStart = spot.x.toInt();
+              final targetDate = firstDate.add(Duration(days: daysSinceStart));
+
+              // Find the closest snapshot
+              final snapshot = _findClosestSnapshot(
+                smoothedSnapshots,
+                targetDate,
+                firstDate,
+              );
+
+              if (snapshot == null) {
                 return null;
               }
 
-              final snapshot = _snapshots[index];
               final dateStr = DateFormat('MMM dd, yyyy').format(snapshot.date);
               final balanceStr = _formatCurrency(snapshot.totalBalance);
 
@@ -526,12 +564,86 @@ class _NetWorthHistoryScreenState extends State<NetWorthHistoryScreen> {
     );
   }
 
-  double _getBottomTitleInterval() {
-    final count = _snapshots.length;
-    if (count <= 7) return 1;
-    if (count <= 30) return (count / 6).ceil().toDouble();
-    if (count <= 180) return (count / 6).ceil().toDouble();
-    return (count / 8).ceil().toDouble();
+  /// Calculate appropriate interval for date-based X-axis
+  double _getBottomTitleInterval(
+    double totalDays,
+    List<NetWorthSnapshot> snapshots,
+  ) {
+    // For short periods, show labels more frequently
+    if (totalDays <= 7) return 1; // Daily
+    if (totalDays <= 30) return 7; // Weekly
+    if (totalDays <= 90) return 15; // Bi-weekly
+    if (totalDays <= 180) return 30; // Monthly
+    return 60; // Bi-monthly for longer periods
+  }
+
+  /// Find the closest snapshot to a target date
+  NetWorthSnapshot? _findClosestSnapshot(
+    List<NetWorthSnapshot> snapshots,
+    DateTime targetDate,
+    DateTime firstDate,
+  ) {
+    if (snapshots.isEmpty) return null;
+
+    // Find the snapshot with the closest date
+    NetWorthSnapshot? closest;
+    int minDiff = double.maxFinite.toInt();
+
+    for (final snapshot in snapshots) {
+      final diff = (snapshot.date.difference(targetDate).inDays).abs();
+      if (diff < minDiff) {
+        minDiff = diff;
+        closest = snapshot;
+      }
+    }
+
+    return closest;
+  }
+
+  /// Smooths data points for better visualization when there are too many points
+  /// Uses a simple moving average approach
+  List<NetWorthSnapshot> _smoothDataPoints(List<NetWorthSnapshot> snapshots) {
+    // If less than 30 points, no smoothing needed
+    if (snapshots.length <= 30) {
+      return snapshots;
+    }
+
+    // For 30-90 points, sample every 2nd point
+    if (snapshots.length <= 90) {
+      List<NetWorthSnapshot> smoothed = [];
+      for (int i = 0; i < snapshots.length; i += 2) {
+        smoothed.add(snapshots[i]);
+      }
+      // Always include the last point
+      if (snapshots.length % 2 != 1) {
+        smoothed.add(snapshots.last);
+      }
+      return smoothed;
+    }
+
+    // For 90-180 points, sample every 3rd point
+    if (snapshots.length <= 180) {
+      List<NetWorthSnapshot> smoothed = [];
+      for (int i = 0; i < snapshots.length; i += 3) {
+        smoothed.add(snapshots[i]);
+      }
+      // Always include the last point
+      if ((snapshots.length - 1) % 3 != 0) {
+        smoothed.add(snapshots.last);
+      }
+      return smoothed;
+    }
+
+    // For more than 180 points, sample every 4th point
+    List<NetWorthSnapshot> smoothed = [];
+    for (int i = 0; i < snapshots.length; i += 4) {
+      smoothed.add(snapshots[i]);
+    }
+    // Always include the last point
+    if ((snapshots.length - 1) % 4 != 0) {
+      smoothed.add(snapshots.last);
+    }
+    return smoothed;
   }
 
   Widget _buildMilestoneCards(ColorScheme colorScheme, TextTheme textTheme) {
