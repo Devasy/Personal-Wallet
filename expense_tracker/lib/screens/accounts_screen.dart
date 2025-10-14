@@ -1748,22 +1748,28 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
   ) {
     if (transactions.isEmpty) return [];
 
-    // Sort transactions by date
-    final sortedTransactions = List<Transaction>.from(transactions)
+    // Sort filtered transactions by date
+    final sortedFilteredTransactions = List<Transaction>.from(transactions)
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
 
-    List<FlSpot> points = [];
-
-    // Start from current balance and work backwards to ensure accuracy
+    // To get accurate balance at start of period, we need to work backwards
+    // from current balance through ALL transactions that happened after the filtered period
     double currentBalance = widget.account.balance;
 
-    // Calculate what the balance was before each transaction, working backwards
-    List<double> balanceHistory = [currentBalance];
-    List<DateTime> dateHistory = [DateTime.now()];
+    // Get all transactions sorted by date
+    final allTransactions = List<Transaction>.from(_accountTransactions)
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
 
-    // Work backwards from the most recent transaction
-    for (int i = sortedTransactions.length - 1; i >= 0; i--) {
-      final transaction = sortedTransactions[i];
+    // Work backwards from current to the start of the filtered period
+    for (int i = allTransactions.length - 1; i >= 0; i--) {
+      final transaction = allTransactions[i];
+
+      // Stop when we reach the filtered period
+      if (transaction.timestamp.isBefore(
+        sortedFilteredTransactions.first.timestamp,
+      )) {
+        break;
+      }
 
       // Reverse the transaction to get previous balance
       if (transaction.isDebit) {
@@ -1771,16 +1777,45 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
       } else {
         currentBalance -= transaction.amount; // Reverse credit
       }
+    }
 
-      balanceHistory.insert(0, currentBalance);
-      dateHistory.insert(0, transaction.timestamp);
+    // Now we have the balance at the start of filtered period
+    // Build forward through filtered transactions
+    List<double> balanceHistory = [];
+    List<DateTime> dateHistory = [];
+
+    // Start with balance at beginning of period
+    double runningBalance = currentBalance;
+    balanceHistory.add(runningBalance);
+    dateHistory.add(sortedFilteredTransactions.first.timestamp);
+
+    // Apply each filtered transaction going forward
+    for (final transaction in sortedFilteredTransactions) {
+      // Apply the transaction
+      if (transaction.isDebit) {
+        runningBalance -= transaction.amount;
+      } else {
+        runningBalance += transaction.amount;
+      }
+
+      balanceHistory.add(runningBalance);
+      dateHistory.add(transaction.timestamp);
+    }
+
+    // Add current balance at "now" if last transaction wasn't today
+    final now = DateTime.now();
+    final lastTransactionDate = dateHistory.last;
+    if (lastTransactionDate.difference(now).inDays.abs() > 0) {
+      balanceHistory.add(widget.account.balance);
+      dateHistory.add(now);
     }
 
     // Get the first date for calculating days since start
     if (dateHistory.isEmpty) return [];
     final firstDate = dateHistory.first;
 
-    // Convert to chart points using date-based X values (days since first transaction)
+    // Convert to chart points using date-based X values
+    List<FlSpot> points = [];
     for (int i = 0; i < balanceHistory.length; i++) {
       final daysSinceStart = dateHistory[i]
           .difference(firstDate)
