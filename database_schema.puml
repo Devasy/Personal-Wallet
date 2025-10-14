@@ -1,0 +1,256 @@
+@startuml Personal_Wallet_DB_Schema
+
+' ============================================
+' Personal Wallet - Database Schema Diagram
+' Version: 4
+' ============================================
+
+!define TABLE(x) class x << (T,#FFAAAA) >>
+!define PRIMARY_KEY(x) <b><u>x</u></b>
+!define FOREIGN_KEY(x) <i>x</i>
+
+' Define color scheme
+skinparam class {
+    BackgroundColor<<Core>> LightYellow
+    BackgroundColor<<Budget>> LightBlue
+    BackgroundColor<<Game>> LightGreen
+    BackgroundColor<<Analytics>> LightCoral
+    BorderColor DarkSlateGray
+    ArrowColor DarkSlateGray
+    FontSize 12
+}
+
+title Personal Wallet Database Schema (v4)
+
+' ============================================
+' CORE TABLES (v1)
+' ============================================
+
+class currencies << (T,LightYellow) >> {
+    PRIMARY_KEY(code) : TEXT
+    ====
+    name : TEXT NOT NULL
+    symbol : TEXT NOT NULL
+    exchange_rate : REAL DEFAULT 1.0
+    is_primary : INTEGER DEFAULT 0
+    ----
+    Examples: USD, EUR, INR
+}
+
+class accounts << (T,LightYellow) >> {
+    PRIMARY_KEY(id) : TEXT
+    ====
+    name : TEXT NOT NULL
+    type : TEXT NOT NULL
+    balance : REAL DEFAULT 0
+    initial_balance : REAL DEFAULT 0
+    FOREIGN_KEY(currency_code) : TEXT DEFAULT 'USD'
+    color : INTEGER NOT NULL
+    created_at : INTEGER NOT NULL
+    is_active : INTEGER DEFAULT 1
+    is_debt : INTEGER DEFAULT 0
+    ----
+    Types: checking, savings, credit_card, 
+           cash, investment, debt
+}
+
+class transactions << (T,LightYellow) >> {
+    PRIMARY_KEY(id) : TEXT
+    ====
+    FOREIGN_KEY(account_id) : TEXT NOT NULL
+    description : TEXT NOT NULL
+    amount : REAL NOT NULL
+    FOREIGN_KEY(original_currency) : TEXT NOT NULL
+    converted_amount : REAL NOT NULL
+    category : TEXT NOT NULL
+    for_whom : TEXT
+    is_debit : INTEGER NOT NULL
+    timestamp : INTEGER NOT NULL
+    notes : TEXT
+    receipt_path : TEXT
+    income_source : TEXT
+    ----
+    Indexes:
+    - timestamp DESC
+    - account_id
+    - category
+}
+
+class categories << (T,LightYellow) >> {
+    PRIMARY_KEY(id) : TEXT
+    ====
+    name : TEXT NOT NULL
+    parent_category : TEXT
+    icon_name : TEXT
+    is_custom : INTEGER DEFAULT 0
+    ----
+    Examples: Food & Dining, Transport,
+              Shopping, Healthcare
+}
+
+' ============================================
+' BUDGETING TABLES (v3)
+' ============================================
+
+class budgets << (T,LightBlue) >> {
+    PRIMARY_KEY(id) : TEXT
+    ====
+    category : TEXT NOT NULL
+    monthly_limit : REAL NOT NULL
+    year : INTEGER NOT NULL
+    month : INTEGER NOT NULL
+    created_at : INTEGER NOT NULL
+    is_active : INTEGER DEFAULT 1
+    ----
+    Tracks spending limits
+    per category per month
+}
+
+' ============================================
+' GAMIFICATION TABLES (v3)
+' ============================================
+
+class user_points << (T,LightGreen) >> {
+    PRIMARY_KEY(id) : TEXT
+    ====
+    user_id : TEXT NOT NULL
+    total_points : INTEGER DEFAULT 0
+    level : INTEGER DEFAULT 1
+    last_updated : INTEGER NOT NULL
+    ----
+    Gamification: User progression
+}
+
+class achievements << (T,LightGreen) >> {
+    PRIMARY_KEY(id) : TEXT
+    ====
+    user_id : TEXT NOT NULL
+    type : TEXT NOT NULL
+    title : TEXT NOT NULL
+    description : TEXT NOT NULL
+    points : INTEGER NOT NULL
+    unlocked_at : INTEGER NOT NULL
+    icon_name : TEXT NOT NULL
+    ----
+    Unlockable milestones
+}
+
+class challenges << (T,LightGreen) >> {
+    PRIMARY_KEY(id) : TEXT
+    ====
+    title : TEXT NOT NULL
+    description : TEXT NOT NULL
+    target_value : INTEGER NOT NULL
+    current_value : INTEGER DEFAULT 0
+    reward_points : INTEGER NOT NULL
+    start_date : INTEGER NOT NULL
+    end_date : INTEGER NOT NULL
+    is_completed : INTEGER DEFAULT 0
+    type : TEXT NOT NULL
+    ----
+    Time-bound goals
+}
+
+' ============================================
+' NET WORTH TRACKING (v4)
+' ============================================
+
+class net_worth_snapshots << (T,LightCoral) >> {
+    PRIMARY_KEY(id) : TEXT
+    ====
+    total_balance : REAL NOT NULL
+    date : INTEGER NOT NULL
+    account_breakdown : TEXT
+    ----
+    Daily snapshots for
+    historical net worth tracking
+    
+    Index: date DESC
+}
+
+' ============================================
+' RELATIONSHIPS
+' ============================================
+
+' Core Relationships
+currencies "1" -down-> "0..*" accounts : uses
+currencies "1" -down-> "0..*" transactions : original_currency
+accounts "1" -down-> "0..*" transactions : has
+transactions "0..*" -right-> "0..1" categories : categorized_by
+
+' Budget Relationships
+budgets "1" ..> "0..*" categories : tracks
+budgets "1" ..> "0..*" transactions : monitors
+
+' Gamification Relationships
+user_points "1" -down-> "0..*" achievements : earns
+user_points "1" -down-> "0..*" challenges : participates_in
+
+' Analytics Relationships
+accounts "0..*" ..> "0..*" net_worth_snapshots : contributes_to
+
+' ============================================
+' NOTES
+' ============================================
+
+note right of transactions
+  **Most Frequent Operations:**
+  - INSERT (every user transaction)
+  - SELECT with filters (main view)
+  - Triggers balance update on change
+  
+  **Key Fields:**
+  - is_debit: 1 = expense, 0 = income
+  - income_source: For income tracking
+  - for_whom: Self, Family, Friends, etc.
+end note
+
+note right of accounts
+  **Balance Calculation:**
+  balance = initial_balance 
+          + total_income 
+          - total_expense
+  
+  **Computed on every transaction change**
+end note
+
+note right of net_worth_snapshots
+  **Added in v4**
+  Daily snapshot recorded automatically
+  Used for historical net worth charts
+  
+  **Generation:**
+  One-time: generateHistoricalSnapshots()
+  Daily: recordNetWorthSnapshot()
+end note
+
+note bottom of budgets
+  **Added in v3**
+  Tracks spending limits per category
+  Used for budget progress widgets
+  Monthly recurring budgets
+end note
+
+note bottom of user_points
+  **Gamification System (v3)**
+  Points earned from:
+  - Achievements
+  - Completed challenges
+  - Regular usage milestones
+  
+  Level = (total_points / 100) + 1
+end note
+
+legend top left
+  **Database Version History**
+  v1: Core tables (currencies, accounts, transactions, categories)
+  v2: Added initial_balance to accounts
+  v3: Added budgets, gamification tables, income_source
+  v4: Added net_worth_snapshots for historical tracking
+  
+  **Database**: expense_tracker.db
+  **Engine**: SQLite (sqflite)
+  **Current Version**: 4
+endlegend
+
+@enduml

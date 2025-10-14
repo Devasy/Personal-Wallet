@@ -1,0 +1,259 @@
+@startuml Operation_Frequency_Analysis
+
+' ============================================
+' Database Operations - Frequency Analysis
+' ============================================
+
+@startmindmap
+<style>
+mindmapDiagram {
+  node {
+    BackgroundColor lightGreen
+    LineColor darkGreen
+    FontSize 14
+  }
+  :depth(1) {
+    BackgroundColor lightCoral
+  }
+  :depth(2) {
+    BackgroundColor lightYellow
+  }
+  :depth(3) {
+    BackgroundColor lightGreen
+  }
+}
+</style>
+
+* Personal Wallet\nDatabase Operations
+** VERY HIGH FREQUENCY\n(Multiple times per session)
+*** Transaction Operations
+**** getTransactions()\n// Main view, filtering
+**** insertTransaction()\n// Every expense/income
+**** updateTransaction()\n// Edit transactions
+**** deleteTransaction()\n// Remove transactions
+*** Account Operations
+**** getAccounts()\n// Dashboard, forms, widgets
+**** _updateAccountBalance()\n// After every transaction change
+** HIGH FREQUENCY\n(Once per session/view)
+*** Analytics
+**** getNetWorth()\n// Dashboard widget
+**** getMonthlyData()\n// Charts, reports
+**** getCategorySpending()\n// Budget tracking
+*** Transaction Queries
+**** Filtered queries\n// By date, category, account
+**** Pagination\n// Load more transactions
+** MEDIUM FREQUENCY\n(Periodic/User-initiated)
+*** Budget Operations
+**** getBudgets()\n// Budget tab
+**** insertBudget()\n// Create budget
+**** updateBudget()\n// Edit budget
+**** deleteBudget()\n// Remove budget
+*** Net Worth Tracking
+**** recordNetWorthSnapshot()\n// Daily automated
+**** getNetWorthSnapshots()\n// Charts view
+**** getNetWorthStatistics()\n// Statistics dashboard
+*** Gamification
+**** getUserPoints()\n// User profile
+**** getAchievements()\n// Achievement list
+**** getChallenges()\n// Challenge list
+**** unlockAchievement()\n// Milestone events
+** LOW FREQUENCY\n(Rare/Maintenance)
+*** Income Analysis
+**** getIncomeBySource()\n// Income tab
+**** checkNoSpendDay()\n// Gamification check
+*** Data Maintenance
+**** cleanupDatabase()\n// Maintenance
+**** removeDuplicateAccounts()\n// Data cleanup
+**** clearSampleDataIfPresent()\n// Before import
+**** generateHistoricalSnapshots()\n// One-time migration
+left side
+** Database Info
+*** Version: 4
+*** Tables: 10
+*** Indexes: 5
+*** Engine: SQLite (sqflite)
+
+@endmindmap
+
+@enduml
+
+@startuml Operation_Performance_Matrix
+
+' ============================================
+' Performance Impact Matrix
+' ============================================
+
+title Database Operations - Performance Impact Matrix
+
+' Define quadrants
+rectangle "HIGH FREQUENCY\nHIGH IMPACT" #LightCoral {
+    agent "insertTransaction()\n+ balance update" as T1
+    agent "getTransactions()" as T2
+    agent "_updateAccountBalance()" as T3
+}
+
+rectangle "HIGH FREQUENCY\nLOW IMPACT" #LightYellow {
+    agent "getAccounts()" as A1
+    agent "getNetWorth()" as A2
+    agent "getMonthlyData()" as A3
+}
+
+rectangle "LOW FREQUENCY\nHIGH IMPACT" #LightBlue {
+    agent "generateHistoricalSnapshots()" as H1
+    agent "cleanupDatabase()" as H2
+    agent "CSV Import Operations" as H3
+}
+
+rectangle "LOW FREQUENCY\nLOW IMPACT" #LightGreen {
+    agent "getBudgets()" as B1
+    agent "getUserPoints()" as B2
+    agent "getAchievements()" as B3
+}
+
+note right of T1
+    **Critical Path**
+    Every user action triggers:
+    1. INSERT transaction
+    2. SELECT SUM (all transactions)
+    3. UPDATE account balance
+    
+    Complexity: O(n) per account
+end note
+
+note right of H1
+    **One-time Heavy Operation**
+    Loops through:
+    - All days since first transaction
+    - All accounts
+    - All transactions per day
+    
+    Complexity: O(days × accounts × txns)
+    Can take minutes for large datasets
+end note
+
+note bottom
+    **Optimization Priority:**
+    1. Focus on HIGH FREQUENCY + HIGH IMPACT
+    2. Optimize critical paths first
+    3. Add caching for frequent reads
+    4. Batch operations for bulk writes
+end note
+
+@enduml
+
+@startuml Query_Complexity
+
+' ============================================
+' Query Complexity Analysis
+' ============================================
+
+title SQL Query Complexity Analysis
+
+|#LightGreen|Simple Queries O(1) or O(log n)|
+:Primary Key Lookups;
+note right
+    - getTransaction(id)
+    - getAccount(id)
+    - Single record operations
+end note
+
+|#LightYellow|Medium Queries O(n)|
+:Indexed Scans with Filters;
+note right
+    - getTransactions() with filters
+    - Queries using indexed columns
+    - Category spending calculations
+    - Monthly aggregations
+end note
+
+|#LightCoral|Complex Queries O(n) or O(n log n)|
+:Full Table Scans & Aggregations;
+note right
+    - _updateAccountBalance()
+    - getNetWorth() (all accounts)
+    - getCategorySpending() (date range)
+    - Income by source analysis
+end note
+
+|#Red|Very Complex Operations O(n²) or higher|
+:Nested Loops & Historical Generation;
+note right
+    - generateHistoricalSnapshots()
+    - cleanupDatabase()
+    - removeDuplicateAccounts()
+    
+    **Warning:** Can be very slow
+    for large datasets
+end note
+
+@enduml
+
+@startuml Database_Health_Metrics
+
+' ============================================
+' Database Health & Performance Metrics
+' ============================================
+
+title Database Health & Performance Metrics
+
+skinparam rectangle {
+    BackgroundColor<<Good>> LightGreen
+    BackgroundColor<<Warning>> LightYellow
+    BackgroundColor<<Critical>> LightCoral
+}
+
+rectangle "Performance Indicators" {
+    rectangle "Indexes" <<Good>> {
+        card "✓ 5 indexes defined"
+        card "✓ Covering frequent queries"
+        card "✓ DESC index on timestamp"
+    }
+    
+    rectangle "Foreign Keys" <<Good>> {
+        card "✓ Referential integrity"
+        card "✓ Cascade updates handled"
+        card "✓ No orphaned records"
+    }
+    
+    rectangle "Caching" <<Warning>> {
+        card "⚠ Balance cached in accounts"
+        card "⚠ No query result caching"
+        card "⚠ No connection pooling"
+    }
+    
+    rectangle "Optimization" <<Critical>> {
+        card "❌ Full recalc on every change"
+        card "❌ No batch operations"
+        card "❌ No materialized views"
+    }
+}
+
+rectangle "Data Integrity" {
+    rectangle "Transactions" <<Good>> {
+        card "✓ UUID primary keys"
+        card "✓ Timestamp indexed"
+        card "✓ Foreign key constraints"
+    }
+    
+    rectangle "Accounts" <<Good>> {
+        card "✓ Soft delete (is_active)"
+        card "✓ Balance maintained"
+        card "✓ Initial balance tracked"
+    }
+    
+    rectangle "Versioning" <<Good>> {
+        card "✓ Schema version 4"
+        card "✓ Migration scripts"
+        card "✓ Backward compatible"
+    }
+}
+
+rectangle "Recommendations" {
+    card "1. Implement incremental\nbalance updates" #LightYellow
+    card "2. Add query result caching" #LightYellow
+    card "3. Batch CSV imports" #LightCoral
+    card "4. Connection pooling" #LightGreen
+    card "5. Background jobs for\nheavy operations" #LightCoral
+}
+
+@enduml

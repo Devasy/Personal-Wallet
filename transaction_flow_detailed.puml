@@ -1,0 +1,181 @@
+@startuml Transaction_Flow_Detailed
+
+' ============================================
+' Transaction Flow with Balance Update
+' Critical Performance Path
+' ============================================
+
+skinparam sequenceDiagram {
+    ActorBackgroundColor LightBlue
+    ParticipantBackgroundColor LightYellow
+    DatabaseBackgroundColor LightCoral
+}
+
+title Transaction Flow with Balance Update\n(Critical Performance Path)
+
+actor User
+participant "UI Layer" as UI
+participant "DatabaseService" as DB
+database "SQLite" as SQL
+participant "Account" as ACC
+
+== Add New Transaction ==
+
+User -> UI: Add Expense/Income
+activate UI
+
+UI -> DB: insertTransaction(transaction)
+activate DB
+
+DB -> SQL: BEGIN TRANSACTION
+activate SQL
+
+DB -> SQL: INSERT INTO transactions\n(id, account_id, description,\namount, category, is_debit, ...)
+SQL --> DB: ✓ Success
+
+DB -> DB: _updateAccountBalance(accountId)
+activate DB
+
+    DB -> SQL: SELECT initial_balance\nFROM accounts\nWHERE id = ?
+    SQL --> DB: initial_balance
+    
+    note right of DB
+        **Balance Calculation:**
+        1. Get initial_balance
+        2. Sum all income (is_debit = 0)
+        3. Sum all expenses (is_debit = 1)
+        4. New balance = initial + income - expense
+    end note
+    
+    DB -> SQL: SELECT\n  SUM(CASE WHEN is_debit = 0\n      THEN converted_amount ELSE 0 END),\n  SUM(CASE WHEN is_debit = 1\n      THEN converted_amount ELSE 0 END)\nFROM transactions\nWHERE account_id = ?
+    SQL --> DB: {total_income, total_expense}
+    
+    DB -> DB: Calculate:\nbalance = initial_balance\n        + total_income\n        - total_expense
+    
+    DB -> SQL: UPDATE accounts\nSET balance = ?\nWHERE id = ?
+    SQL --> DB: ✓ Updated
+    
+deactivate DB
+
+DB -> SQL: COMMIT TRANSACTION
+SQL --> DB: ✓ Committed
+
+deactivate SQL
+
+DB --> UI: transaction.id
+deactivate DB
+
+UI --> User: ✓ Transaction Added
+deactivate UI
+
+== Update Transaction ==
+
+User -> UI: Edit Transaction
+activate UI
+
+UI -> DB: updateTransaction(transaction)
+activate DB
+
+DB -> SQL: BEGIN TRANSACTION
+activate SQL
+
+DB -> SQL: UPDATE transactions\nSET amount = ?, category = ?, ...\nWHERE id = ?
+SQL --> DB: ✓ Updated
+
+DB -> DB: _updateAccountBalance(accountId)
+note right: Same balance recalculation
+
+DB -> SQL: COMMIT TRANSACTION
+SQL --> DB: ✓ Committed
+
+deactivate SQL
+
+DB --> UI: ✓ Success
+deactivate DB
+
+UI --> User: ✓ Transaction Updated
+deactivate UI
+
+== Delete Transaction ==
+
+User -> UI: Delete Transaction
+activate UI
+
+UI -> DB: deleteTransaction(id)
+activate DB
+
+DB -> DB: getTransaction(id)
+DB -> SQL: SELECT * FROM transactions\nWHERE id = ?
+SQL --> DB: transaction
+
+DB -> SQL: BEGIN TRANSACTION
+activate SQL
+
+DB -> SQL: DELETE FROM transactions\nWHERE id = ?
+SQL --> DB: ✓ Deleted
+
+DB -> DB: _updateAccountBalance(accountId)
+note right: Balance recalculated after deletion
+
+DB -> SQL: COMMIT TRANSACTION
+SQL --> DB: ✓ Committed
+
+deactivate SQL
+
+DB --> UI: ✓ Success
+deactivate DB
+
+UI --> User: ✓ Transaction Deleted
+deactivate UI
+
+== Query Transactions (Dashboard) ==
+
+User -> UI: Open Dashboard
+activate UI
+
+UI -> DB: getTransactions({limit: 50})
+activate DB
+
+DB -> SQL: SELECT * FROM transactions\nORDER BY timestamp DESC\nLIMIT 50
+SQL --> DB: List<Map<String, dynamic>>
+
+DB -> DB: Convert to List<Transaction>
+
+DB --> UI: List<Transaction>
+deactivate DB
+
+UI -> DB: getAccounts()
+activate DB
+
+DB -> SQL: SELECT * FROM accounts\nWHERE is_active = 1
+SQL --> DB: accounts
+
+DB --> UI: List<Account>
+deactivate DB
+
+note over UI
+    UI now has:
+    - Recent transactions
+    - All accounts with balances
+    - Ready to display
+end note
+
+UI --> User: Display Dashboard
+deactivate UI
+
+== Performance Optimization Notes ==
+
+note over DB, SQL
+    **Current Approach:**
+    - Every transaction change triggers full balance recalculation
+    - Aggregates ALL transactions for the account
+    - Time complexity: O(n) where n = transaction count
+    
+    **Optimization Opportunities:**
+    1. Incremental balance update (delta approach)
+    2. Cached aggregates (materialized views)
+    3. Batch operations for imports
+    4. Transaction pooling for concurrent writes
+end note
+
+@enduml

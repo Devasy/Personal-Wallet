@@ -1,0 +1,130 @@
+@startuml Database_Operations_Flow
+
+' ============================================
+' Personal Wallet - Database Operations Flow
+' Most Frequent Operations
+' ============================================
+
+skinparam backgroundColor #FFFFFF
+skinparam activity {
+    BackgroundColor<<High>> LightCoral
+    BackgroundColor<<Medium>> LightYellow
+    BackgroundColor<<Low>> LightGreen
+    BorderColor DarkSlateGray
+    FontSize 12
+}
+
+title Personal Wallet - Most Frequent Database Operations
+
+' ============================================
+' OPERATION 1: INSERT TRANSACTION (VERY HIGH)
+' ============================================
+
+partition "1. INSERT TRANSACTION" #LightCoral {
+    :User adds expense/income;
+    :insertTransaction(transaction);
+    :INSERT INTO transactions;
+    :_updateAccountBalance(accountId);
+    fork
+        :SELECT SUM income/expense;
+        :Calculate new balance;
+    fork again
+        :UPDATE accounts SET balance;
+    end fork
+    :Return transaction ID;
+}
+
+' ============================================
+' OPERATION 2: GET TRANSACTIONS (VERY HIGH)
+' ============================================
+
+partition "2. GET TRANSACTIONS" #LightCoral {
+    :User views transaction list;
+    :getTransactions({filters});
+    :SELECT FROM transactions\nWHERE filters\nORDER BY timestamp DESC;
+    note right
+        **Filters:**
+        - accountId
+        - category
+        - startDate/endDate
+        - limit/offset (pagination)
+    end note
+    :Return List<Transaction>;
+}
+
+' ============================================
+' OPERATION 3: GET ACCOUNTS (VERY HIGH)
+' ============================================
+
+partition "3. GET ACCOUNTS" #LightCoral {
+    :Dashboard/Forms load;
+    :getAccounts();
+    :SELECT FROM accounts\nWHERE is_active = 1\nORDER BY created_at DESC;
+    :Return List<Account>;
+}
+
+' ============================================
+' OPERATION 4: GET NET WORTH (HIGH)
+' ============================================
+
+partition "4. GET NET WORTH" #LightYellow {
+    :Dashboard displays net worth;
+    :getNetWorth();
+    :SELECT SUM(\n  CASE WHEN is_debt = 0\n  THEN balance\n  ELSE -balance END\n) FROM accounts;
+    :Return total net worth;
+}
+
+' ============================================
+' OPERATION 5: GET MONTHLY DATA (HIGH)
+' ============================================
+
+partition "5. GET MONTHLY DATA" #LightYellow {
+    :Charts/Reports load;
+    :getMonthlyData(month);
+    :SELECT SUM income, SUM expense\nFROM transactions\nWHERE timestamp BETWEEN start AND end;
+    :Return {income, expense};
+}
+
+' ============================================
+' OPERATION 6: GET CATEGORY SPENDING (HIGH)
+' ============================================
+
+partition "6. GET CATEGORY SPENDING" #LightYellow {
+    :Budget tracking;
+    :getCategorySpending(category, dates);
+    :SELECT SUM(converted_amount)\nFROM transactions\nWHERE category = ?\nAND is_debit = 1\nAND timestamp BETWEEN dates;
+    :Return total spending;
+}
+
+' ============================================
+' OPERATION 7: NET WORTH SNAPSHOT (MEDIUM)
+' ============================================
+
+partition "7. RECORD NET WORTH SNAPSHOT" #LightGreen {
+    :Daily automated job;
+    :recordNetWorthSnapshot();
+    :Calculate total balance across accounts;
+    :Check if snapshot exists for today;
+    if (Exists?) then (yes)
+        :UPDATE net_worth_snapshots;
+    else (no)
+        :INSERT INTO net_worth_snapshots;
+    endif
+    :Complete;
+}
+
+' ============================================
+' OPERATION 8: GET BUDGETS (MEDIUM)
+' ============================================
+
+partition "8. GET BUDGETS" #LightGreen {
+    :Budget tab loads;
+    :getBudgets();
+    :SELECT FROM budgets;
+    :For each budget:;
+    :getCategorySpending();
+    :Calculate progress percentage;
+    :Return List<BudgetProgress>;
+}
+
+@enduml

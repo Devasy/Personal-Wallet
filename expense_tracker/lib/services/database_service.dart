@@ -9,10 +9,11 @@ import '../models/budget.dart';
 import '../models/gamification.dart';
 import '../models/net_worth_snapshot.dart';
 import '../utils/logger.dart';
+import 'optimization_config.dart';
 
 class DatabaseService {
   static const _databaseName = 'expense_tracker.db';
-  static const _databaseVersion = 4;
+  static const _databaseVersion = 5;
 
   static Database? _database;
 
@@ -292,6 +293,331 @@ class DatabaseService {
         'CREATE INDEX idx_snapshots_date ON net_worth_snapshots (date DESC)',
       );
     }
+
+    if (oldVersion < 5) {
+      // Phase 2: Performance Optimization - Add indexes and balance tracking
+
+      // Add last_balance_update column to accounts table for incremental balance updates
+      await db.execute(
+        'ALTER TABLE accounts ADD COLUMN last_balance_update INTEGER',
+      );
+
+      // Initialize last_balance_update to current timestamp for existing accounts
+      await db.execute('UPDATE accounts SET last_balance_update = ?', [
+        DateTime.now().millisecondsSinceEpoch,
+      ]);
+
+      // Create performance indexes
+      await _addOptimizationIndexes(db);
+
+      AppLogger.info(
+        'Database upgraded to v5: Added optimization indexes and balance tracking',
+      );
+    }
+  }
+
+  /// Add performance indexes for optimization (Phase 2)
+  Future<void> _addOptimizationIndexes(Database db) async {
+    // Index 1: Speed up transaction queries by account and date
+    // Used by: _updateAccountBalance, getTransactionsByAccount, balance calculations
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_transactions_account_date 
+      ON transactions (account_id, timestamp DESC)
+    ''');
+
+    // Index 2: Speed up net worth snapshot queries by date
+    // Used by: getNetWorthHistory, daily snapshot generation
+    // Note: idx_snapshots_date already exists from v4, this ensures proper naming
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_net_worth_snapshots_date 
+      ON net_worth_snapshots (date DESC)
+    ''');
+
+    // Index 3: Speed up active account queries
+    // Used by: getAllAccounts (active filter), net worth calculations
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_accounts_active 
+      ON accounts (is_active)
+    ''');
+
+    AppLogger.info('Optimization indexes created successfully');
+  }
+
+  // ============================================================================
+  // PHASE 3: INCREMENTAL BALANCE UPDATE METHODS
+  // ============================================================================
+
+  /// Incremental balance update - O(1) instead of O(n)
+  /// Updates account balance by applying a delta instead of recalculating from scratch
+  Future<void> _incrementalUpdateAccountBalance(
+    String accountId,
+    double delta,
+    int timestamp,
+  ) async {
+    final db = await database;
+
+    // Get current balance and last update time
+    final accountResult = await db.query(
+      'accounts',
+      columns: ['balance', 'last_balance_update', 'name'],
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    if (accountResult.isEmpty) {
+      AppLogger.warning('Account $accountId not found for incremental update');
+      return;
+    }
+
+    final currentBalance =
+        (accountResult.first['balance'] as num?)?.toDouble() ?? 0.0;
+    final accountName = accountResult.first['name'] as String? ?? 'Unknown';
+    final newBalance = currentBalance + delta;
+
+    AppLogger.debug(
+      '⚡ Incremental balance update for "$accountName": $currentBalance + $delta = $newBalance',
+    );
+
+    // Update balance and timestamp
+    await db.update(
+      'accounts',
+      {'balance': newBalance, 'last_balance_update': timestamp},
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    // Phase 4: Update today's net worth snapshot incrementally
+    if (OptimizationConfig.useIncrementalNetWorth) {
+      final netWorthDelta = await _calculateNetWorthDelta(accountId, delta);
+      await _updateTodayNetWorthSnapshot(netWorthDelta);
+    }
+  }
+
+  /// Apply transaction delta to account balance
+  /// Positive delta for income, negative delta for expenses
+  Future<void> _applyTransactionDelta(Transaction transaction) async {
+    final delta = transaction.isDebit
+        ? -transaction
+              .convertedAmount // Expense: subtract
+        : transaction.convertedAmount; // Income: add
+
+    await _incrementalUpdateAccountBalance(
+      transaction.accountId,
+      delta,
+      transaction.timestamp.millisecondsSinceEpoch,
+    );
+  }
+
+  /// Reverse transaction delta (used when deleting transactions)
+  Future<void> _reverseTransactionDelta(Transaction transaction) async {
+    final delta = transaction.isDebit
+        ? transaction
+              .convertedAmount // Reverse expense: add back
+        : -transaction.convertedAmount; // Reverse income: subtract
+
+    await _incrementalUpdateAccountBalance(
+      transaction.accountId,
+      delta,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  /// Handle transaction update - calculate the difference between old and new
+  Future<void> _handleTransactionUpdate(
+    Transaction oldTransaction,
+    Transaction newTransaction,
+  ) async {
+    // If account changed, need to update both accounts
+    if (oldTransaction.accountId != newTransaction.accountId) {
+      // Reverse the old transaction
+      await _reverseTransactionDelta(oldTransaction);
+      // Apply the new transaction
+      await _applyTransactionDelta(newTransaction);
+      return;
+    }
+
+    // Same account - calculate net delta
+    final oldDelta = oldTransaction.isDebit
+        ? -oldTransaction.convertedAmount
+        : oldTransaction.convertedAmount;
+
+    final newDelta = newTransaction.isDebit
+        ? -newTransaction.convertedAmount
+        : newTransaction.convertedAmount;
+
+    final netDelta = newDelta - oldDelta;
+
+    if (netDelta != 0) {
+      await _incrementalUpdateAccountBalance(
+        newTransaction.accountId,
+        netDelta,
+        newTransaction.timestamp.millisecondsSinceEpoch,
+      );
+    }
+  }
+
+  /// Verify incremental balance matches full recalculation (for debugging)
+  Future<bool> _verifyIncrementalBalance(String accountId) async {
+    final db = await database;
+
+    // Get current balance (incremental)
+    final accountResult = await db.query(
+      'accounts',
+      columns: ['balance', 'name'],
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    if (accountResult.isEmpty) return false;
+
+    final incrementalBalance =
+        (accountResult.first['balance'] as num?)?.toDouble() ?? 0.0;
+    final accountName = accountResult.first['name'] as String? ?? 'Unknown';
+
+    // Calculate balance from scratch (O(n) method)
+    final initialBalanceResult = await db.query(
+      'accounts',
+      columns: ['initial_balance'],
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    final initialBalance =
+        (initialBalanceResult.first['initial_balance'] as num?)?.toDouble() ??
+        0.0;
+
+    final transactionResult = await db.rawQuery(
+      '''
+      SELECT 
+        SUM(CASE WHEN is_debit = 0 THEN converted_amount ELSE 0 END) as total_income,
+        SUM(CASE WHEN is_debit = 1 THEN converted_amount ELSE 0 END) as total_expense
+      FROM transactions 
+      WHERE account_id = ?
+    ''',
+      [accountId],
+    );
+
+    final totalIncome =
+        (transactionResult.first['total_income'] as num?)?.toDouble() ?? 0.0;
+    final totalExpense =
+        (transactionResult.first['total_expense'] as num?)?.toDouble() ?? 0.0;
+    final calculatedBalance = initialBalance + totalIncome - totalExpense;
+
+    final difference = (incrementalBalance - calculatedBalance).abs();
+    final matches = difference < 0.01; // Allow for tiny floating point errors
+
+    if (!matches) {
+      AppLogger.warning(
+        '⚠️ Balance mismatch for "$accountName": incremental=$incrementalBalance, calculated=$calculatedBalance',
+      );
+    } else {
+      AppLogger.debug(
+        '✅ Balance verified for "$accountName": $incrementalBalance',
+      );
+    }
+
+    return matches;
+  }
+
+  // ============================================================================
+  // PHASE 4: INCREMENTAL NET WORTH SNAPSHOT UPDATES
+  // ============================================================================
+
+  /// Update today's net worth snapshot incrementally when balance changes
+  /// Called after balance updates to keep snapshot current
+  Future<void> _updateTodayNetWorthSnapshot(double balanceDelta) async {
+    if (!OptimizationConfig.useIncrementalNetWorth ||
+        OptimizationConfig.isBulkOperation) {
+      // Skip if optimization disabled or in bulk mode
+      return;
+    }
+
+    final db = await database;
+    final today = DateTime.now();
+    final startOfDay = DateTime(today.year, today.month, today.day);
+    final endOfDay = DateTime(today.year, today.month, today.day, 23, 59, 59);
+
+    // Check if snapshot exists for today
+    final existing = await db.query(
+      'net_worth_snapshots',
+      where: 'date >= ? AND date <= ?',
+      whereArgs: [
+        startOfDay.millisecondsSinceEpoch,
+        endOfDay.millisecondsSinceEpoch,
+      ],
+    );
+
+    if (existing.isEmpty) {
+      // No snapshot yet today - create one with full calculation
+      await _createTodaySnapshot();
+    } else {
+      // Snapshot exists - update incrementally
+      final currentBalance =
+          (existing.first['total_balance'] as num?)?.toDouble() ?? 0.0;
+      final newBalance = currentBalance + balanceDelta;
+
+      await db.update(
+        'net_worth_snapshots',
+        {'total_balance': newBalance},
+        where: 'id = ?',
+        whereArgs: [existing.first['id']],
+      );
+
+      AppLogger.debug(
+        '⚡ Net worth snapshot updated: $currentBalance + $balanceDelta = $newBalance',
+      );
+    }
+  }
+
+  /// Create today's snapshot from scratch (full calculation)
+  Future<void> _createTodaySnapshot() async {
+    final db = await database;
+    final accounts = await getAccounts();
+
+    // Calculate total balance
+    double totalBalance = 0.0;
+    for (final account in accounts) {
+      if (account.isDebt) {
+        totalBalance -= account.balance;
+      } else {
+        totalBalance += account.balance;
+      }
+    }
+
+    final today = DateTime.now();
+    final snapshot = NetWorthSnapshot(
+      id: const Uuid().v4(),
+      totalBalance: totalBalance,
+      date: today,
+    );
+
+    await db.insert('net_worth_snapshots', snapshot.toMap());
+    AppLogger.debug('📊 Created net worth snapshot: $totalBalance');
+  }
+
+  /// Calculate net worth delta from transaction
+  /// Considers account type (asset vs debt)
+  Future<double> _calculateNetWorthDelta(
+    String accountId,
+    double balanceDelta,
+  ) async {
+    final db = await database;
+
+    // Get account type
+    final accountResult = await db.query(
+      'accounts',
+      columns: ['is_debt'],
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    if (accountResult.isEmpty) return 0.0;
+
+    final isDebt = (accountResult.first['is_debt'] as int?) == 1;
+
+    // For debt accounts, balance increase means net worth decrease
+    // For asset accounts, balance increase means net worth increase
+    return isDebt ? -balanceDelta : balanceDelta;
   }
 
   Future<void> _insertDefaultAccount(Database db) async {
@@ -403,14 +729,33 @@ class DatabaseService {
 
     await db.insert('transactions', transaction.toMap());
 
-    // Update account balance
-    await _updateAccountBalance(transaction.accountId);
+    // Phase 3: Use incremental update if enabled, otherwise fall back to full recalc
+    if (OptimizationConfig.useIncrementalBalance &&
+        !OptimizationConfig.isBulkOperation) {
+      await _applyTransactionDelta(transaction);
+
+      // Auto-verify if enabled
+      if (OptimizationConfig.autoVerifyBalances) {
+        await _verifyIncrementalBalance(transaction.accountId);
+      }
+    } else {
+      // Fallback to full recalculation
+      await _updateAccountBalance(transaction.accountId);
+    }
 
     return transaction.id;
   }
 
   Future<void> updateTransaction(Transaction transaction) async {
     final db = await database;
+
+    // Phase 3: Get old transaction for incremental update
+    Transaction? oldTransaction;
+    if (OptimizationConfig.useIncrementalBalance &&
+        !OptimizationConfig.isBulkOperation) {
+      oldTransaction = await getTransaction(transaction.id);
+    }
+
     await db.update(
       'transactions',
       transaction.toMap(),
@@ -418,18 +763,45 @@ class DatabaseService {
       whereArgs: [transaction.id],
     );
 
-    // Update account balance
-    await _updateAccountBalance(transaction.accountId);
+    // Phase 3: Use incremental update if enabled
+    if (OptimizationConfig.useIncrementalBalance &&
+        !OptimizationConfig.isBulkOperation &&
+        oldTransaction != null) {
+      await _handleTransactionUpdate(oldTransaction, transaction);
+
+      // Auto-verify if enabled
+      if (OptimizationConfig.autoVerifyBalances) {
+        await _verifyIncrementalBalance(transaction.accountId);
+        // Also verify old account if it changed
+        if (oldTransaction.accountId != transaction.accountId) {
+          await _verifyIncrementalBalance(oldTransaction.accountId);
+        }
+      }
+    } else {
+      // Fallback to full recalculation
+      await _updateAccountBalance(transaction.accountId);
+    }
   }
 
   Future<void> deleteTransaction(String id) async {
     final db = await database;
     final transaction = await getTransaction(id);
 
+    if (transaction == null) return;
+
     await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
 
-    if (transaction != null) {
-      // Update account balance
+    // Phase 3: Use incremental update if enabled
+    if (OptimizationConfig.useIncrementalBalance &&
+        !OptimizationConfig.isBulkOperation) {
+      await _reverseTransactionDelta(transaction);
+
+      // Auto-verify if enabled
+      if (OptimizationConfig.autoVerifyBalances) {
+        await _verifyIncrementalBalance(transaction.accountId);
+      }
+    } else {
+      // Fallback to full recalculation
       await _updateAccountBalance(transaction.accountId);
     }
   }

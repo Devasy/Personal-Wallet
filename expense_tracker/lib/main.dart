@@ -14,6 +14,7 @@ import 'screens/analytics_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/sms_settings_screen.dart';
 import 'screens/sms_review_screen.dart';
+import 'screens/optimization_screen.dart';
 import 'services/sms_service.dart';
 import 'services/database_service.dart';
 import 'core/animations/animations.dart';
@@ -106,6 +107,7 @@ class PersonalWalletApp extends StatelessWidget {
               '/settings': (context) => const SettingsScreen(),
               '/sms-settings': (context) => const SmsSettingsScreen(),
               '/sms-review': (context) => const SmsReviewScreen(),
+              '/optimization': (context) => const OptimizationScreen(),
             },
           );
         },

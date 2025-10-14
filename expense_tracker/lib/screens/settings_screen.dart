@@ -340,6 +340,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _showAnimationDemo(),
                   ),
+                  SettingsTile(
+                    leading: const Icon(Icons.speed),
+                    title: 'Database Optimization',
+                    subtitle: 'Performance optimization tools (Phase 1)',
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.pushNamed(context, '/optimization'),
+                  ),
                 ],
               ),
 
