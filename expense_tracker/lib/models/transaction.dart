@@ -11,6 +11,7 @@ class Transaction {
   final DateTime timestamp;
   final String? notes;
   final String? receiptPath;
+  final String? incomeSource; // For categorizing income streams
 
   const Transaction({
     required this.id,
@@ -25,6 +26,7 @@ class Transaction {
     required this.timestamp,
     this.notes,
     this.receiptPath,
+    this.incomeSource,
   });
 
   Transaction copyWith({
@@ -40,6 +42,7 @@ class Transaction {
     DateTime? timestamp,
     String? notes,
     String? receiptPath,
+    String? incomeSource,
   }) {
     return Transaction(
       id: id ?? this.id,
@@ -54,6 +57,7 @@ class Transaction {
       timestamp: timestamp ?? this.timestamp,
       notes: notes ?? this.notes,
       receiptPath: receiptPath ?? this.receiptPath,
+      incomeSource: incomeSource ?? this.incomeSource,
     );
   }
 
@@ -71,6 +75,7 @@ class Transaction {
       'timestamp': timestamp.millisecondsSinceEpoch,
       'notes': notes,
       'receipt_path': receiptPath,
+      'income_source': incomeSource,
     };
   }
 
@@ -88,6 +93,7 @@ class Transaction {
       timestamp: DateTime.fromMillisecondsSinceEpoch(map['timestamp']),
       notes: map['notes'],
       receiptPath: map['receipt_path'],
+      incomeSource: map['income_source'],
     );
   }
 

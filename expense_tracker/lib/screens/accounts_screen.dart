@@ -874,6 +874,9 @@ class _AddAccountDialogState extends State<_AddAccountDialog> {
   }
 }
 
+// Account balance timeframe enum
+enum AccountBalanceTimeframe { oneMonth, threeMonths, sixMonths, allTime }
+
 // Account Details Screen
 class _AccountDetailsScreen extends StatefulWidget {
   final Account account;
@@ -887,6 +890,7 @@ class _AccountDetailsScreen extends StatefulWidget {
 class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
   List<Transaction> _accountTransactions = [];
   bool _isLoading = true;
+  AccountBalanceTimeframe _selectedTimeframe = AccountBalanceTimeframe.allTime;
 
   @override
   void initState() {
@@ -1014,16 +1018,45 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
 
               const SizedBox(height: 16),
 
-              // Balance Chart Card (placeholder for now)
+              // Balance Chart Card with timeframe filters
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Balance Over Time',
-                        style: Theme.of(context).textTheme.titleLarge,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Balance Over Time',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          // Timeframe filter buttons
+                          Row(
+                            children: [
+                              _buildTimeframeButton(
+                                '1M',
+                                AccountBalanceTimeframe.oneMonth,
+                              ),
+                              const SizedBox(width: 4),
+                              _buildTimeframeButton(
+                                '3M',
+                                AccountBalanceTimeframe.threeMonths,
+                              ),
+                              const SizedBox(width: 4),
+                              _buildTimeframeButton(
+                                '6M',
+                                AccountBalanceTimeframe.sixMonths,
+                              ),
+                              const SizedBox(width: 4),
+                              _buildTimeframeButton(
+                                'All',
+                                AccountBalanceTimeframe.allTime,
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       SizedBox(height: 200, child: _buildBalanceChart()),
@@ -1374,6 +1407,48 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
     });
   }
 
+  Widget _buildTimeframeButton(
+    String label,
+    AccountBalanceTimeframe timeframe,
+  ) {
+    final isSelected = _selectedTimeframe == timeframe;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _selectedTimeframe = timeframe;
+        });
+      },
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? colorScheme.primary
+              : colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected
+                ? colorScheme.primary
+                : colorScheme.outline.withValues(alpha: 0.3),
+            width: 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected
+                ? colorScheme.onPrimary
+                : colorScheme.onSurface.withValues(alpha: 0.8),
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBalanceChart() {
     if (_accountTransactions.isEmpty) {
       return Center(
@@ -1391,8 +1466,45 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
       );
     }
 
-    // Calculate balance over time points
-    final balancePoints = _calculateBalanceOverTime();
+    // Filter transactions based on selected timeframe
+    final now = DateTime.now();
+    DateTime? startDate;
+
+    switch (_selectedTimeframe) {
+      case AccountBalanceTimeframe.oneMonth:
+        startDate = DateTime(now.year, now.month - 1, now.day);
+        break;
+      case AccountBalanceTimeframe.threeMonths:
+        startDate = DateTime(now.year, now.month - 3, now.day);
+        break;
+      case AccountBalanceTimeframe.sixMonths:
+        startDate = DateTime(now.year, now.month - 6, now.day);
+        break;
+      case AccountBalanceTimeframe.allTime:
+        startDate = null;
+        break;
+    }
+
+    // Filter transactions by timeframe
+    final filteredTransactions = startDate != null
+        ? _accountTransactions
+              .where((t) => t.timestamp.isAfter(startDate!))
+              .toList()
+        : _accountTransactions;
+
+    if (filteredTransactions.isEmpty) {
+      return Center(
+        child: Text(
+          'No transactions in this period',
+          style: TextStyle(color: Colors.grey),
+        ),
+      );
+    }
+
+    // Calculate balance over time points with filtered transactions
+    final balancePoints = _calculateBalanceOverTimeFiltered(
+      filteredTransactions,
+    );
 
     if (balancePoints.isEmpty) {
       return Center(
@@ -1403,11 +1515,36 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
       );
     }
 
+    // Smooth data if too many points
+    final smoothedPoints = _smoothBalancePoints(balancePoints);
+
+    if (smoothedPoints.isEmpty) {
+      return Center(
+        child: Text(
+          'Insufficient data for chart',
+          style: TextStyle(color: Colors.grey),
+        ),
+      );
+    }
+
     // Find min and max values for scaling
-    final balances = balancePoints.map((p) => p.y).toList();
+    final balances = smoothedPoints.map((p) => p.y).toList();
     final minBalance = balances.reduce((a, b) => a < b ? a : b);
     final maxBalance = balances.reduce((a, b) => a > b ? a : b);
     final balanceRange = maxBalance - minBalance;
+
+    // Calculate date range from smoothed points (X values are days since start)
+    final minX = smoothedPoints.map((p) => p.x).reduce((a, b) => a < b ? a : b);
+    final maxX = smoothedPoints.map((p) => p.x).reduce((a, b) => a > b ? a : b);
+    final totalDays = maxX - minX;
+
+    // Get transaction dates for labeling
+    final transactionDates = _getTransactionDates();
+    final firstDate = transactionDates.isNotEmpty
+        ? transactionDates.first
+        : DateTime.now();
+
+    final chartColor = Color(widget.account.color);
 
     return LineChart(
       LineChartData(
@@ -1417,8 +1554,9 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
           horizontalInterval: balanceRange > 0 ? balanceRange / 4 : 100,
           getDrawingHorizontalLine: (value) {
             return FlLine(
-              color: Colors.grey.withValues(alpha: 0.3),
+              color: Colors.grey.withValues(alpha: 0.15),
               strokeWidth: 1,
+              dashArray: [5, 5],
             );
           },
         ),
@@ -1430,23 +1568,22 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 30,
-              interval: balancePoints.length > 10
-                  ? balancePoints.length / 4
-                  : 1,
+              interval: _getAccountChartInterval(totalDays),
               getTitlesWidget: (value, meta) {
-                final index = value.toInt();
-                final transactionDates = _getTransactionDates();
-                if (index >= 0 && index < transactionDates.length) {
-                  return SideTitleWidget(
-                    space: 8,
-                    meta: meta,
-                    child: Text(
-                      DateFormat('MMM dd').format(transactionDates[index]),
-                      style: TextStyle(color: Colors.grey[600], fontSize: 10),
-                    ),
-                  );
-                }
-                return const Text('');
+                // value is days since start
+                final daysSinceStart = value.toInt();
+                final targetDate = firstDate.add(
+                  Duration(days: daysSinceStart),
+                );
+
+                return SideTitleWidget(
+                  space: 8,
+                  meta: meta,
+                  child: Text(
+                    DateFormat('MMM').format(targetDate),
+                    style: TextStyle(color: Colors.grey[600], fontSize: 10),
+                  ),
+                );
               },
             ),
           ),
@@ -1468,37 +1605,50 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
             ),
           ),
         ),
-        borderData: FlBorderData(
-          show: true,
-          border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
-        ),
-        minX: 0,
-        maxX: (balancePoints.length - 1).toDouble(),
+        borderData: FlBorderData(show: false),
+        minX: minX,
+        maxX: maxX,
         minY: minBalance - (balanceRange * 0.1),
         maxY: maxBalance + (balanceRange * 0.1),
         lineBarsData: [
           LineChartBarData(
-            spots: balancePoints,
+            spots: smoothedPoints,
             isCurved: true,
-            color: Color(widget.account.color),
+            curveSmoothness: 0.35,
+            preventCurveOverShooting: true,
+            color: chartColor,
             barWidth: 3,
             isStrokeCapRound: true,
             dotData: FlDotData(
-              show:
-                  balancePoints.length <=
-                  20, // Only show dots if not too many points
+              show: smoothedPoints.length <= 30,
               getDotPainter: (spot, percent, barData, index) {
+                final isEdge = index == 0 || index == smoothedPoints.length - 1;
                 return FlDotCirclePainter(
-                  radius: 4,
-                  color: Color(widget.account.color),
-                  strokeWidth: 2,
+                  radius: isEdge ? 5 : 3,
+                  color: chartColor,
+                  strokeWidth: isEdge ? 2.5 : 2,
                   strokeColor: Colors.white,
                 );
               },
             ),
             belowBarData: BarAreaData(
               show: true,
-              color: Color(widget.account.color).withValues(alpha: 0.1),
+              gradient: LinearGradient(
+                colors: [
+                  chartColor.withValues(alpha: 0.3),
+                  chartColor.withValues(alpha: 0.15),
+                  chartColor.withValues(alpha: 0.05),
+                  chartColor.withValues(alpha: 0.0),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0.0, 0.4, 0.75, 1.0],
+              ),
+            ),
+            shadow: Shadow(
+              color: chartColor.withValues(alpha: 0.2),
+              blurRadius: 6,
+              offset: const Offset(0, 3),
             ),
           ),
         ],
@@ -1508,21 +1658,24 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
             getTooltipColor: (touchedSpot) => Colors.black87,
             tooltipBorder: BorderSide.none,
             tooltipMargin: 8,
+            tooltipPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 8,
+            ),
             getTooltipItems: (List<LineBarSpot> touchedBarSpots) {
-              final transactionDates = _getTransactionDates();
               return touchedBarSpots.map((barSpot) {
-                final index = barSpot.spotIndex;
-                if (index >= 0 && index < transactionDates.length) {
-                  final date = transactionDates[index];
-                  return LineTooltipItem(
-                    '${DateFormat('MMM dd, yyyy').format(date)}\n${_formatCurrencyWithSymbol(barSpot.y)}',
-                    const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  );
-                }
-                return LineTooltipItem('', const TextStyle());
+                // barSpot.x is days since start, calculate the actual date
+                final daysSinceStart = barSpot.x.toInt();
+                final date = firstDate.add(Duration(days: daysSinceStart));
+
+                return LineTooltipItem(
+                  '${DateFormat('MMM dd, yyyy').format(date)}\n${_formatCurrencyWithSymbol(barSpot.y)}',
+                  const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                );
               }).toList();
             },
           ),
@@ -1531,24 +1684,92 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
     );
   }
 
-  List<FlSpot> _calculateBalanceOverTime() {
-    if (_accountTransactions.isEmpty) return [];
+  /// Smooths balance points for better visualization when there are too many points
+  List<FlSpot> _smoothBalancePoints(List<FlSpot> points) {
+    // If less than 30 points, no smoothing needed
+    if (points.length <= 30) {
+      return points;
+    }
 
-    // Sort transactions by date
-    final sortedTransactions = List<Transaction>.from(_accountTransactions)
+    // For 30-90 points, sample every 2nd point
+    if (points.length <= 90) {
+      List<FlSpot> smoothed = [];
+      for (int i = 0; i < points.length; i += 2) {
+        smoothed.add(points[i]);
+      }
+      // Always include the last point
+      if (points.length % 2 != 1) {
+        smoothed.add(points.last);
+      }
+      return smoothed;
+    }
+
+    // For 90-180 points, sample every 3rd point
+    if (points.length <= 180) {
+      List<FlSpot> smoothed = [];
+      for (int i = 0; i < points.length; i += 3) {
+        smoothed.add(points[i]);
+      }
+      // Always include the last point
+      if ((points.length - 1) % 3 != 0) {
+        smoothed.add(points.last);
+      }
+      return smoothed;
+    }
+
+    // For more than 180 points, sample every 4th point
+    List<FlSpot> smoothed = [];
+    for (int i = 0; i < points.length; i += 4) {
+      smoothed.add(points[i]);
+    }
+    // Always include the last point
+    if ((points.length - 1) % 4 != 0) {
+      smoothed.add(points.last);
+    }
+    return smoothed;
+  }
+
+  /// Calculate appropriate interval for date-based X-axis in account charts
+  double _getAccountChartInterval(double totalDays) {
+    // For short periods, show labels more frequently
+    if (totalDays <= 7) return 1; // Daily
+    if (totalDays <= 30) return 7; // Weekly
+    if (totalDays <= 90) return 15; // Bi-weekly
+    if (totalDays <= 180) return 30; // Monthly
+    return 60; // Bi-monthly for longer periods
+  }
+
+  List<FlSpot> _calculateBalanceOverTime() {
+    return _calculateBalanceOverTimeFiltered(_accountTransactions);
+  }
+
+  List<FlSpot> _calculateBalanceOverTimeFiltered(
+    List<Transaction> transactions,
+  ) {
+    if (transactions.isEmpty) return [];
+
+    // Sort filtered transactions by date
+    final sortedFilteredTransactions = List<Transaction>.from(transactions)
       ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
 
-    List<FlSpot> points = [];
-
-    // Start from current balance and work backwards to ensure accuracy
+    // To get accurate balance at start of period, we need to work backwards
+    // from current balance through ALL transactions that happened after the filtered period
     double currentBalance = widget.account.balance;
 
-    // Calculate what the balance was before each transaction, working backwards
-    List<double> balanceHistory = [currentBalance];
+    // Get all transactions sorted by date
+    final allTransactions = List<Transaction>.from(_accountTransactions)
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
 
-    // Work backwards from the most recent transaction
-    for (int i = sortedTransactions.length - 1; i >= 0; i--) {
-      final transaction = sortedTransactions[i];
+    // Work backwards from current to the start of the filtered period
+    for (int i = allTransactions.length - 1; i >= 0; i--) {
+      final transaction = allTransactions[i];
+
+      // Stop when we reach the filtered period
+      if (transaction.timestamp.isBefore(
+        sortedFilteredTransactions.first.timestamp,
+      )) {
+        break;
+      }
 
       // Reverse the transaction to get previous balance
       if (transaction.isDebit) {
@@ -1556,13 +1777,51 @@ class _AccountDetailsScreenState extends State<_AccountDetailsScreen> {
       } else {
         currentBalance -= transaction.amount; // Reverse credit
       }
-
-      balanceHistory.insert(0, currentBalance);
     }
 
-    // Convert to chart points (forward chronological order)
+    // Now we have the balance at the start of filtered period
+    // Build forward through filtered transactions
+    List<double> balanceHistory = [];
+    List<DateTime> dateHistory = [];
+
+    // Start with balance at beginning of period
+    double runningBalance = currentBalance;
+    balanceHistory.add(runningBalance);
+    dateHistory.add(sortedFilteredTransactions.first.timestamp);
+
+    // Apply each filtered transaction going forward
+    for (final transaction in sortedFilteredTransactions) {
+      // Apply the transaction
+      if (transaction.isDebit) {
+        runningBalance -= transaction.amount;
+      } else {
+        runningBalance += transaction.amount;
+      }
+
+      balanceHistory.add(runningBalance);
+      dateHistory.add(transaction.timestamp);
+    }
+
+    // Add current balance at "now" if last transaction wasn't today
+    final now = DateTime.now();
+    final lastTransactionDate = dateHistory.last;
+    if (lastTransactionDate.difference(now).inDays.abs() > 0) {
+      balanceHistory.add(widget.account.balance);
+      dateHistory.add(now);
+    }
+
+    // Get the first date for calculating days since start
+    if (dateHistory.isEmpty) return [];
+    final firstDate = dateHistory.first;
+
+    // Convert to chart points using date-based X values
+    List<FlSpot> points = [];
     for (int i = 0; i < balanceHistory.length; i++) {
-      points.add(FlSpot(i.toDouble(), balanceHistory[i]));
+      final daysSinceStart = dateHistory[i]
+          .difference(firstDate)
+          .inDays
+          .toDouble();
+      points.add(FlSpot(daysSinceStart, balanceHistory[i]));
     }
 
     return points;

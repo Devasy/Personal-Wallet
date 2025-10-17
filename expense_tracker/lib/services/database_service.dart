@@ -5,11 +5,15 @@ import 'package:uuid/uuid.dart';
 import '../models/transaction.dart';
 import '../models/account.dart';
 import '../models/currency.dart';
+import '../models/budget.dart';
+import '../models/gamification.dart';
+import '../models/net_worth_snapshot.dart';
 import '../utils/logger.dart';
+import 'optimization_config.dart';
 
 class DatabaseService {
   static const _databaseName = 'expense_tracker.db';
-  static const _databaseVersion = 2;
+  static const _databaseVersion = 5;
 
   static Database? _database;
 
@@ -74,6 +78,7 @@ class DatabaseService {
         timestamp INTEGER NOT NULL,
         notes TEXT,
         receipt_path TEXT,
+        income_source TEXT,
         FOREIGN KEY (account_id) REFERENCES accounts (id),
         FOREIGN KEY (original_currency) REFERENCES currencies (code)
       )
@@ -101,6 +106,84 @@ class DatabaseService {
       'CREATE INDEX idx_transactions_category ON transactions (category)',
     );
 
+    // Create budgets table (v3)
+    await db.execute('''
+      CREATE TABLE budgets (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL,
+        monthly_limit REAL NOT NULL,
+        year INTEGER NOT NULL,
+        month INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+
+    // Create achievements table (v3)
+    await db.execute('''
+      CREATE TABLE achievements (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        points INTEGER NOT NULL,
+        unlocked_at INTEGER NOT NULL,
+        icon_name TEXT NOT NULL
+      )
+    ''');
+
+    // Create user_points table (v3)
+    await db.execute('''
+      CREATE TABLE user_points (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        total_points INTEGER NOT NULL DEFAULT 0,
+        level INTEGER NOT NULL DEFAULT 1,
+        last_updated INTEGER NOT NULL
+      )
+    ''');
+
+    // Create challenges table (v3)
+    await db.execute('''
+      CREATE TABLE challenges (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        target_value INTEGER NOT NULL,
+        current_value INTEGER NOT NULL DEFAULT 0,
+        reward_points INTEGER NOT NULL,
+        start_date INTEGER NOT NULL,
+        end_date INTEGER NOT NULL,
+        is_completed INTEGER NOT NULL DEFAULT 0,
+        type TEXT NOT NULL
+      )
+    ''');
+
+    // Create net_worth_snapshots table (v4)
+    await db.execute('''
+      CREATE TABLE net_worth_snapshots (
+        id TEXT PRIMARY KEY,
+        total_balance REAL NOT NULL,
+        date INTEGER NOT NULL,
+        account_breakdown TEXT
+      )
+    ''');
+
+    // Create index for net worth snapshots (v4)
+    await db.execute(
+      'CREATE INDEX idx_snapshots_date ON net_worth_snapshots (date DESC)',
+    );
+
+    // Initialize default user points
+    await db.insert('user_points', {
+      'id': const Uuid().v4(),
+      'user_id': 'default_user',
+      'total_points': 0,
+      'level': 1,
+      'last_updated': DateTime.now().millisecondsSinceEpoch,
+    });
+
     // Insert default currencies
     for (final currency in SupportedCurrencies.all) {
       await db.insert('currencies', currency.toMap());
@@ -123,6 +206,418 @@ class DatabaseService {
       // Set initial_balance to current balance for existing accounts
       await db.execute('UPDATE accounts SET initial_balance = balance');
     }
+
+    if (oldVersion < 3) {
+      // Create budgets table
+      await db.execute('''
+        CREATE TABLE budgets (
+          id TEXT PRIMARY KEY,
+          category TEXT NOT NULL,
+          monthly_limit REAL NOT NULL,
+          year INTEGER NOT NULL,
+          month INTEGER NOT NULL,
+          created_at INTEGER NOT NULL,
+          is_active INTEGER NOT NULL DEFAULT 1
+        )
+      ''');
+
+      // Create achievements table
+      await db.execute('''
+        CREATE TABLE achievements (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          type TEXT NOT NULL,
+          title TEXT NOT NULL,
+          description TEXT NOT NULL,
+          points INTEGER NOT NULL,
+          unlocked_at INTEGER NOT NULL,
+          icon_name TEXT NOT NULL
+        )
+      ''');
+
+      // Create user_points table
+      await db.execute('''
+        CREATE TABLE user_points (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          total_points INTEGER NOT NULL DEFAULT 0,
+          level INTEGER NOT NULL DEFAULT 1,
+          last_updated INTEGER NOT NULL
+        )
+      ''');
+
+      // Create challenges table
+      await db.execute('''
+        CREATE TABLE challenges (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          description TEXT NOT NULL,
+          target_value INTEGER NOT NULL,
+          current_value INTEGER NOT NULL DEFAULT 0,
+          reward_points INTEGER NOT NULL,
+          start_date INTEGER NOT NULL,
+          end_date INTEGER NOT NULL,
+          is_completed INTEGER NOT NULL DEFAULT 0,
+          type TEXT NOT NULL
+        )
+      ''');
+
+      // Add income_source column to transactions table
+      await db.execute(
+        'ALTER TABLE transactions ADD COLUMN income_source TEXT',
+      );
+
+      // Initialize default user points
+      await db.insert('user_points', {
+        'id': const Uuid().v4(),
+        'user_id': 'default_user',
+        'total_points': 0,
+        'level': 1,
+        'last_updated': DateTime.now().millisecondsSinceEpoch,
+      });
+    }
+
+    if (oldVersion < 4) {
+      // Create net_worth_snapshots table
+      await db.execute('''
+        CREATE TABLE net_worth_snapshots (
+          id TEXT PRIMARY KEY,
+          total_balance REAL NOT NULL,
+          date INTEGER NOT NULL,
+          account_breakdown TEXT
+        )
+      ''');
+
+      // Create index for faster date-based queries
+      await db.execute(
+        'CREATE INDEX idx_snapshots_date ON net_worth_snapshots (date DESC)',
+      );
+    }
+
+    if (oldVersion < 5) {
+      // Phase 2: Performance Optimization - Add indexes and balance tracking
+
+      // Add last_balance_update column to accounts table for incremental balance updates
+      await db.execute(
+        'ALTER TABLE accounts ADD COLUMN last_balance_update INTEGER',
+      );
+
+      // Initialize last_balance_update to current timestamp for existing accounts
+      await db.execute('UPDATE accounts SET last_balance_update = ?', [
+        DateTime.now().millisecondsSinceEpoch,
+      ]);
+
+      // Create performance indexes
+      await _addOptimizationIndexes(db);
+
+      AppLogger.info(
+        'Database upgraded to v5: Added optimization indexes and balance tracking',
+      );
+    }
+  }
+
+  /// Add performance indexes for optimization (Phase 2)
+  Future<void> _addOptimizationIndexes(Database db) async {
+    // Index 1: Speed up transaction queries by account and date
+    // Used by: _updateAccountBalance, getTransactionsByAccount, balance calculations
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_transactions_account_date 
+      ON transactions (account_id, timestamp DESC)
+    ''');
+
+    // Index 2: Speed up net worth snapshot queries by date
+    // Used by: getNetWorthHistory, daily snapshot generation
+    // Note: idx_snapshots_date already exists from v4, this ensures proper naming
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_net_worth_snapshots_date 
+      ON net_worth_snapshots (date DESC)
+    ''');
+
+    // Index 3: Speed up active account queries
+    // Used by: getAllAccounts (active filter), net worth calculations
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_accounts_active 
+      ON accounts (is_active)
+    ''');
+
+    AppLogger.info('Optimization indexes created successfully');
+  }
+
+  // ============================================================================
+  // PHASE 3: INCREMENTAL BALANCE UPDATE METHODS
+  // ============================================================================
+
+  /// Incremental balance update - O(1) instead of O(n)
+  /// Updates account balance by applying a delta instead of recalculating from scratch
+  Future<void> _incrementalUpdateAccountBalance(
+    String accountId,
+    double delta,
+    int timestamp,
+  ) async {
+    final db = await database;
+
+    // Get current balance and last update time
+    final accountResult = await db.query(
+      'accounts',
+      columns: ['balance', 'last_balance_update', 'name'],
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    if (accountResult.isEmpty) {
+      AppLogger.warning('Account $accountId not found for incremental update');
+      return;
+    }
+
+    final currentBalance =
+        (accountResult.first['balance'] as num?)?.toDouble() ?? 0.0;
+    final accountName = accountResult.first['name'] as String? ?? 'Unknown';
+    final newBalance = currentBalance + delta;
+
+    AppLogger.debug(
+      '⚡ Incremental balance update for "$accountName": $currentBalance + $delta = $newBalance',
+    );
+
+    // Update balance and timestamp
+    await db.update(
+      'accounts',
+      {'balance': newBalance, 'last_balance_update': timestamp},
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    // Phase 4: Update today's net worth snapshot incrementally
+    if (OptimizationConfig.useIncrementalNetWorth) {
+      final netWorthDelta = await _calculateNetWorthDelta(accountId, delta);
+      await _updateTodayNetWorthSnapshot(netWorthDelta);
+    }
+  }
+
+  /// Apply transaction delta to account balance
+  /// Positive delta for income, negative delta for expenses
+  Future<void> _applyTransactionDelta(Transaction transaction) async {
+    final delta = transaction.isDebit
+        ? -transaction
+              .convertedAmount // Expense: subtract
+        : transaction.convertedAmount; // Income: add
+
+    await _incrementalUpdateAccountBalance(
+      transaction.accountId,
+      delta,
+      transaction.timestamp.millisecondsSinceEpoch,
+    );
+  }
+
+  /// Reverse transaction delta (used when deleting transactions)
+  Future<void> _reverseTransactionDelta(Transaction transaction) async {
+    final delta = transaction.isDebit
+        ? transaction
+              .convertedAmount // Reverse expense: add back
+        : -transaction.convertedAmount; // Reverse income: subtract
+
+    await _incrementalUpdateAccountBalance(
+      transaction.accountId,
+      delta,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  /// Handle transaction update - calculate the difference between old and new
+  Future<void> _handleTransactionUpdate(
+    Transaction oldTransaction,
+    Transaction newTransaction,
+  ) async {
+    // If account changed, need to update both accounts
+    if (oldTransaction.accountId != newTransaction.accountId) {
+      // Reverse the old transaction
+      await _reverseTransactionDelta(oldTransaction);
+      // Apply the new transaction
+      await _applyTransactionDelta(newTransaction);
+      return;
+    }
+
+    // Same account - calculate net delta
+    final oldDelta = oldTransaction.isDebit
+        ? -oldTransaction.convertedAmount
+        : oldTransaction.convertedAmount;
+
+    final newDelta = newTransaction.isDebit
+        ? -newTransaction.convertedAmount
+        : newTransaction.convertedAmount;
+
+    final netDelta = newDelta - oldDelta;
+
+    if (netDelta != 0) {
+      await _incrementalUpdateAccountBalance(
+        newTransaction.accountId,
+        netDelta,
+        newTransaction.timestamp.millisecondsSinceEpoch,
+      );
+    }
+  }
+
+  /// Verify incremental balance matches full recalculation (for debugging)
+  Future<bool> _verifyIncrementalBalance(String accountId) async {
+    final db = await database;
+
+    // Get current balance (incremental)
+    final accountResult = await db.query(
+      'accounts',
+      columns: ['balance', 'name'],
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    if (accountResult.isEmpty) return false;
+
+    final incrementalBalance =
+        (accountResult.first['balance'] as num?)?.toDouble() ?? 0.0;
+    final accountName = accountResult.first['name'] as String? ?? 'Unknown';
+
+    // Calculate balance from scratch (O(n) method)
+    final initialBalanceResult = await db.query(
+      'accounts',
+      columns: ['initial_balance'],
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    final initialBalance =
+        (initialBalanceResult.first['initial_balance'] as num?)?.toDouble() ??
+        0.0;
+
+    final transactionResult = await db.rawQuery(
+      '''
+      SELECT 
+        SUM(CASE WHEN is_debit = 0 THEN converted_amount ELSE 0 END) as total_income,
+        SUM(CASE WHEN is_debit = 1 THEN converted_amount ELSE 0 END) as total_expense
+      FROM transactions 
+      WHERE account_id = ?
+    ''',
+      [accountId],
+    );
+
+    final totalIncome =
+        (transactionResult.first['total_income'] as num?)?.toDouble() ?? 0.0;
+    final totalExpense =
+        (transactionResult.first['total_expense'] as num?)?.toDouble() ?? 0.0;
+    final calculatedBalance = initialBalance + totalIncome - totalExpense;
+
+    final difference = (incrementalBalance - calculatedBalance).abs();
+    final matches = difference < 0.01; // Allow for tiny floating point errors
+
+    if (!matches) {
+      AppLogger.warning(
+        '⚠️ Balance mismatch for "$accountName": incremental=$incrementalBalance, calculated=$calculatedBalance',
+      );
+    } else {
+      AppLogger.debug(
+        '✅ Balance verified for "$accountName": $incrementalBalance',
+      );
+    }
+
+    return matches;
+  }
+
+  // ============================================================================
+  // PHASE 4: INCREMENTAL NET WORTH SNAPSHOT UPDATES
+  // ============================================================================
+
+  /// Update today's net worth snapshot incrementally when balance changes
+  /// Called after balance updates to keep snapshot current
+  Future<void> _updateTodayNetWorthSnapshot(double balanceDelta) async {
+    if (!OptimizationConfig.useIncrementalNetWorth ||
+        OptimizationConfig.isBulkOperation) {
+      // Skip if optimization disabled or in bulk mode
+      return;
+    }
+
+    final db = await database;
+    final today = DateTime.now();
+    final startOfDay = DateTime(today.year, today.month, today.day);
+    final endOfDay = DateTime(today.year, today.month, today.day, 23, 59, 59);
+
+    // Check if snapshot exists for today
+    final existing = await db.query(
+      'net_worth_snapshots',
+      where: 'date >= ? AND date <= ?',
+      whereArgs: [
+        startOfDay.millisecondsSinceEpoch,
+        endOfDay.millisecondsSinceEpoch,
+      ],
+    );
+
+    if (existing.isEmpty) {
+      // No snapshot yet today - create one with full calculation
+      await _createTodaySnapshot();
+    } else {
+      // Snapshot exists - update incrementally
+      final currentBalance =
+          (existing.first['total_balance'] as num?)?.toDouble() ?? 0.0;
+      final newBalance = currentBalance + balanceDelta;
+
+      await db.update(
+        'net_worth_snapshots',
+        {'total_balance': newBalance},
+        where: 'id = ?',
+        whereArgs: [existing.first['id']],
+      );
+
+      AppLogger.debug(
+        '⚡ Net worth snapshot updated: $currentBalance + $balanceDelta = $newBalance',
+      );
+    }
+  }
+
+  /// Create today's snapshot from scratch (full calculation)
+  Future<void> _createTodaySnapshot() async {
+    final db = await database;
+    final accounts = await getAccounts();
+
+    // Calculate total balance
+    double totalBalance = 0.0;
+    for (final account in accounts) {
+      if (account.isDebt) {
+        totalBalance -= account.balance;
+      } else {
+        totalBalance += account.balance;
+      }
+    }
+
+    final today = DateTime.now();
+    final snapshot = NetWorthSnapshot(
+      id: const Uuid().v4(),
+      totalBalance: totalBalance,
+      date: today,
+    );
+
+    await db.insert('net_worth_snapshots', snapshot.toMap());
+    AppLogger.debug('📊 Created net worth snapshot: $totalBalance');
+  }
+
+  /// Calculate net worth delta from transaction
+  /// Considers account type (asset vs debt)
+  Future<double> _calculateNetWorthDelta(
+    String accountId,
+    double balanceDelta,
+  ) async {
+    final db = await database;
+
+    // Get account type
+    final accountResult = await db.query(
+      'accounts',
+      columns: ['is_debt'],
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+
+    if (accountResult.isEmpty) return 0.0;
+
+    final isDebt = (accountResult.first['is_debt'] as int?) == 1;
+
+    // For debt accounts, balance increase means net worth decrease
+    // For asset accounts, balance increase means net worth increase
+    return isDebt ? -balanceDelta : balanceDelta;
   }
 
   Future<void> _insertDefaultAccount(Database db) async {
@@ -234,14 +729,33 @@ class DatabaseService {
 
     await db.insert('transactions', transaction.toMap());
 
-    // Update account balance
-    await _updateAccountBalance(transaction.accountId);
+    // Phase 3: Use incremental update if enabled, otherwise fall back to full recalc
+    if (OptimizationConfig.useIncrementalBalance &&
+        !OptimizationConfig.isBulkOperation) {
+      await _applyTransactionDelta(transaction);
+
+      // Auto-verify if enabled
+      if (OptimizationConfig.autoVerifyBalances) {
+        await _verifyIncrementalBalance(transaction.accountId);
+      }
+    } else {
+      // Fallback to full recalculation
+      await _updateAccountBalance(transaction.accountId);
+    }
 
     return transaction.id;
   }
 
   Future<void> updateTransaction(Transaction transaction) async {
     final db = await database;
+
+    // Phase 3: Get old transaction for incremental update
+    Transaction? oldTransaction;
+    if (OptimizationConfig.useIncrementalBalance &&
+        !OptimizationConfig.isBulkOperation) {
+      oldTransaction = await getTransaction(transaction.id);
+    }
+
     await db.update(
       'transactions',
       transaction.toMap(),
@@ -249,18 +763,45 @@ class DatabaseService {
       whereArgs: [transaction.id],
     );
 
-    // Update account balance
-    await _updateAccountBalance(transaction.accountId);
+    // Phase 3: Use incremental update if enabled
+    if (OptimizationConfig.useIncrementalBalance &&
+        !OptimizationConfig.isBulkOperation &&
+        oldTransaction != null) {
+      await _handleTransactionUpdate(oldTransaction, transaction);
+
+      // Auto-verify if enabled
+      if (OptimizationConfig.autoVerifyBalances) {
+        await _verifyIncrementalBalance(transaction.accountId);
+        // Also verify old account if it changed
+        if (oldTransaction.accountId != transaction.accountId) {
+          await _verifyIncrementalBalance(oldTransaction.accountId);
+        }
+      }
+    } else {
+      // Fallback to full recalculation
+      await _updateAccountBalance(transaction.accountId);
+    }
   }
 
   Future<void> deleteTransaction(String id) async {
     final db = await database;
     final transaction = await getTransaction(id);
 
+    if (transaction == null) return;
+
     await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
 
-    if (transaction != null) {
-      // Update account balance
+    // Phase 3: Use incremental update if enabled
+    if (OptimizationConfig.useIncrementalBalance &&
+        !OptimizationConfig.isBulkOperation) {
+      await _reverseTransactionDelta(transaction);
+
+      // Auto-verify if enabled
+      if (OptimizationConfig.autoVerifyBalances) {
+        await _verifyIncrementalBalance(transaction.accountId);
+      }
+    } else {
+      // Fallback to full recalculation
       await _updateAccountBalance(transaction.accountId);
     }
   }
@@ -698,5 +1239,607 @@ class DatabaseService {
       await db.close();
       _database = null;
     }
+  }
+
+  // ==================== Budget Operations ====================
+
+  Future<List<Budget>> getBudgets() async {
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query('budgets');
+    return List.generate(maps.length, (i) => Budget.fromMap(maps[i]));
+  }
+
+  Future<String> insertBudget(Budget budget) async {
+    final db = await database;
+    await db.insert('budgets', budget.toMap());
+    return budget.id;
+  }
+
+  Future<void> updateBudget(Budget budget) async {
+    final db = await database;
+    await db.update(
+      'budgets',
+      budget.toMap(),
+      where: 'id = ?',
+      whereArgs: [budget.id],
+    );
+  }
+
+  Future<void> deleteBudget(String id) async {
+    final db = await database;
+    await db.delete('budgets', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<double> getCategorySpending(
+    String category,
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
+    final db = await database;
+    final result = await db.rawQuery(
+      '''
+      SELECT SUM(converted_amount) as total
+      FROM transactions
+      WHERE category = ? 
+        AND is_debit = 1
+        AND timestamp >= ?
+        AND timestamp <= ?
+    ''',
+      [
+        category,
+        startDate.millisecondsSinceEpoch,
+        endDate.millisecondsSinceEpoch,
+      ],
+    );
+
+    return (result.first['total'] as num?)?.toDouble() ?? 0.0;
+  }
+
+  Future<double> getAverageCategorySpending(
+    String category,
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
+    final db = await database;
+
+    // Calculate number of months in the period
+    final monthsDiff =
+        (endDate.year - startDate.year) * 12 +
+        (endDate.month - startDate.month);
+
+    if (monthsDiff <= 0) return 0.0;
+
+    final result = await db.rawQuery(
+      '''
+      SELECT SUM(converted_amount) as total
+      FROM transactions
+      WHERE category = ? 
+        AND is_debit = 1
+        AND timestamp >= ?
+        AND timestamp <= ?
+    ''',
+      [
+        category,
+        startDate.millisecondsSinceEpoch,
+        endDate.millisecondsSinceEpoch,
+      ],
+    );
+
+    final total = (result.first['total'] as num?)?.toDouble() ?? 0.0;
+    return total / monthsDiff;
+  }
+
+  // ==================== Gamification Operations ====================
+
+  Future<UserPoints?> getUserPoints(String userId) async {
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'user_points',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      limit: 1,
+    );
+
+    if (maps.isEmpty) return null;
+    return UserPoints.fromMap(maps.first);
+  }
+
+  Future<void> updateUserPoints(UserPoints points) async {
+    final db = await database;
+    await db.update(
+      'user_points',
+      points.toMap(),
+      where: 'user_id = ?',
+      whereArgs: [points.userId],
+    );
+  }
+
+  Future<void> addPoints(String userId, int points) async {
+    final userPoints = await getUserPoints(userId);
+    if (userPoints == null) return;
+
+    final newTotalPoints = userPoints.totalPoints + points;
+    final newLevel = (newTotalPoints / 100).floor() + 1;
+
+    await updateUserPoints(
+      userPoints.copyWith(
+        totalPoints: newTotalPoints,
+        level: newLevel,
+        lastUpdated: DateTime.now(),
+      ),
+    );
+  }
+
+  Future<List<Achievement>> getAchievements(String userId) async {
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'achievements',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'unlocked_at DESC',
+    );
+
+    return List.generate(maps.length, (i) => Achievement.fromMap(maps[i]));
+  }
+
+  Future<void> unlockAchievement(Achievement achievement) async {
+    final db = await database;
+    await db.insert('achievements', achievement.toMap());
+    await addPoints(achievement.userId, achievement.points);
+  }
+
+  Future<List<Challenge>> getChallenges() async {
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'challenges',
+      orderBy: 'end_date DESC',
+    );
+
+    return List.generate(maps.length, (i) => Challenge.fromMap(maps[i]));
+  }
+
+  Future<void> insertChallenge(Challenge challenge) async {
+    final db = await database;
+    await db.insert('challenges', challenge.toMap());
+  }
+
+  Future<void> updateChallenge(Challenge challenge) async {
+    final db = await database;
+    await db.update(
+      'challenges',
+      challenge.toMap(),
+      where: 'id = ?',
+      whereArgs: [challenge.id],
+    );
+  }
+
+  Future<void> completeChallenge(Challenge challenge, String userId) async {
+    await updateChallenge(
+      challenge.copyWith(
+        isCompleted: true,
+        currentValue: challenge.targetValue,
+      ),
+    );
+    await addPoints(userId, challenge.rewardPoints);
+  }
+
+  // ==================== Income Source Analysis ====================
+
+  Future<Map<String, double>> getIncomeBySource({
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final db = await database;
+
+    String query = '''
+      SELECT income_source, SUM(converted_amount) as total
+      FROM transactions
+      WHERE is_debit = 0
+    ''';
+
+    List<dynamic> args = [];
+
+    if (startDate != null) {
+      query += ' AND timestamp >= ?';
+      args.add(startDate.millisecondsSinceEpoch);
+    }
+
+    if (endDate != null) {
+      query += ' AND timestamp <= ?';
+      args.add(endDate.millisecondsSinceEpoch);
+    }
+
+    query += ' GROUP BY income_source';
+
+    final result = await db.rawQuery(query, args);
+
+    final Map<String, double> incomeBySource = {};
+    for (final row in result) {
+      final source = row['income_source'] as String? ?? 'salary';
+      final total = (row['total'] as num?)?.toDouble() ?? 0.0;
+      incomeBySource[source] = total;
+    }
+
+    return incomeBySource;
+  }
+
+  Future<int> checkNoSpendDay(DateTime date) async {
+    final db = await database;
+
+    final startOfDay = DateTime(date.year, date.month, date.day);
+    final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59);
+
+    final result = await db.rawQuery(
+      '''
+      SELECT COUNT(*) as count
+      FROM transactions
+      WHERE is_debit = 1
+        AND timestamp >= ?
+        AND timestamp <= ?
+    ''',
+      [startOfDay.millisecondsSinceEpoch, endOfDay.millisecondsSinceEpoch],
+    );
+
+    return (result.first['count'] as int?) ?? 0;
+  }
+
+  // ==================== Net Worth Tracking ====================
+
+  /// Records a daily snapshot of total net worth
+  Future<void> recordNetWorthSnapshot() async {
+    final db = await database;
+    final accounts = await getAccounts();
+
+    // Calculate total balance across all accounts
+    double totalBalance = 0.0;
+    for (final account in accounts) {
+      if (account.isDebt) {
+        totalBalance -= account.balance;
+      } else {
+        totalBalance += account.balance;
+      }
+    }
+
+    // Check if a snapshot already exists for today
+    final today = DateTime.now();
+    final startOfDay = DateTime(today.year, today.month, today.day);
+    final endOfDay = DateTime(today.year, today.month, today.day, 23, 59, 59);
+
+    final existing = await db.query(
+      'net_worth_snapshots',
+      where: 'date >= ? AND date <= ?',
+      whereArgs: [
+        startOfDay.millisecondsSinceEpoch,
+        endOfDay.millisecondsSinceEpoch,
+      ],
+    );
+
+    if (existing.isEmpty) {
+      // Create new snapshot
+      final snapshot = NetWorthSnapshot(
+        id: const Uuid().v4(),
+        totalBalance: totalBalance,
+        date: today,
+      );
+
+      await db.insert('net_worth_snapshots', snapshot.toMap());
+    } else {
+      // Update existing snapshot
+      await db.update(
+        'net_worth_snapshots',
+        {'total_balance': totalBalance},
+        where: 'id = ?',
+        whereArgs: [existing.first['id']],
+      );
+    }
+  }
+
+  /// Gets net worth snapshots within a date range
+  Future<List<NetWorthSnapshot>> getNetWorthSnapshots({
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final db = await database;
+
+    String query = 'SELECT * FROM net_worth_snapshots';
+    List<dynamic> args = [];
+
+    if (startDate != null || endDate != null) {
+      query += ' WHERE';
+      if (startDate != null) {
+        query += ' date >= ?';
+        args.add(startDate.millisecondsSinceEpoch);
+        print(
+          '🔍 Filtering snapshots from: $startDate (${startDate.millisecondsSinceEpoch})',
+        );
+      }
+      if (endDate != null) {
+        if (startDate != null) query += ' AND';
+        query += ' date <= ?';
+        args.add(endDate.millisecondsSinceEpoch);
+        print(
+          '🔍 Filtering snapshots to: $endDate (${endDate.millisecondsSinceEpoch})',
+        );
+      }
+    }
+
+    query += ' ORDER BY date ASC';
+
+    print('📊 Query: $query');
+    print('📊 Args: $args');
+    final result = await db.rawQuery(query, args);
+    print('📊 Raw result count: ${result.length}');
+    if (result.isNotEmpty) {
+      print('📊 First snapshot: ${result.first}');
+      print('📊 Last snapshot: ${result.last}');
+    }
+    final snapshots = result
+        .map((map) => NetWorthSnapshot.fromMap(map))
+        .toList();
+    print('📊 Returning ${snapshots.length} snapshots');
+    return snapshots;
+  }
+
+  /// Gets the all-time high net worth and its date
+  Future<NetWorthSnapshot?> getAllTimeHighNetWorth() async {
+    final db = await database;
+
+    final result = await db.query(
+      'net_worth_snapshots',
+      orderBy: 'total_balance DESC',
+      limit: 1,
+    );
+
+    if (result.isEmpty) return null;
+    return NetWorthSnapshot.fromMap(result.first);
+  }
+
+  /// Calculates net worth statistics for the given period
+  Future<NetWorthStatistics> getNetWorthStatistics() async {
+    final now = DateTime.now();
+    final accounts = await getAccounts();
+
+    // Calculate current net worth
+    double currentNetWorth = 0.0;
+    for (final account in accounts) {
+      if (account.isDebt) {
+        currentNetWorth -= account.balance;
+      } else {
+        currentNetWorth += account.balance;
+      }
+    }
+
+    // Get all-time high
+    final allTimeHighSnapshot = await getAllTimeHighNetWorth();
+    final allTimeHigh = allTimeHighSnapshot?.totalBalance ?? currentNetWorth;
+    final allTimeHighDate = allTimeHighSnapshot?.date ?? now;
+
+    // Growth this month
+    final startOfMonth = DateTime(now.year, now.month, 1);
+    final monthSnapshots = await getNetWorthSnapshots(
+      startDate: startOfMonth,
+      endDate: now,
+    );
+
+    double growthThisMonth = 0.0;
+    double growthPercentageThisMonth = 0.0;
+
+    if (monthSnapshots.isNotEmpty) {
+      final startMonthBalance = monthSnapshots.first.totalBalance;
+      growthThisMonth = currentNetWorth - startMonthBalance;
+      if (startMonthBalance > 0) {
+        growthPercentageThisMonth = (growthThisMonth / startMonthBalance) * 100;
+      }
+    }
+
+    // Average monthly growth (last 6 months)
+    final sixMonthsAgo = DateTime(now.year, now.month - 6, 1);
+    final sixMonthSnapshots = await getNetWorthSnapshots(
+      startDate: sixMonthsAgo,
+      endDate: now,
+    );
+
+    double averageMonthlyGrowth = 0.0;
+    if (sixMonthSnapshots.length >= 2) {
+      final startBalance = sixMonthSnapshots.first.totalBalance;
+      final totalGrowth = currentNetWorth - startBalance;
+      final monthsElapsed =
+          (now.difference(sixMonthSnapshots.first.date).inDays / 30).ceil();
+      if (monthsElapsed > 0) {
+        averageMonthlyGrowth = totalGrowth / monthsElapsed;
+      }
+    }
+
+    // Growth this year
+    final startOfYear = DateTime(now.year, 1, 1);
+    final yearSnapshots = await getNetWorthSnapshots(
+      startDate: startOfYear,
+      endDate: now,
+    );
+
+    double growthThisYear = 0.0;
+    double growthPercentageThisYear = 0.0;
+
+    if (yearSnapshots.isNotEmpty) {
+      final startYearBalance = yearSnapshots.first.totalBalance;
+      growthThisYear = currentNetWorth - startYearBalance;
+      if (startYearBalance > 0) {
+        growthPercentageThisYear = (growthThisYear / startYearBalance) * 100;
+      }
+    }
+
+    return NetWorthStatistics(
+      currentNetWorth: currentNetWorth,
+      allTimeHigh: allTimeHigh,
+      allTimeHighDate: allTimeHighDate,
+      growthThisMonth: growthThisMonth,
+      growthPercentageThisMonth: growthPercentageThisMonth,
+      averageMonthlyGrowth: averageMonthlyGrowth,
+      growthThisYear: growthThisYear,
+      growthPercentageThisYear: growthPercentageThisYear,
+    );
+  }
+
+  /// Generates historical snapshots from existing transaction data (one-time migration)
+  Future<void> generateHistoricalSnapshots() async {
+    print('🚀🚀🚀 GENERATE HISTORICAL SNAPSHOTS CALLED 🚀🚀🚀');
+    final db = await database;
+
+    print('🔍 Checking for existing snapshots...');
+    // Check if snapshots already exist
+    final existingCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM net_worth_snapshots'),
+    );
+
+    print('📊 Existing snapshot count: $existingCount');
+    if (existingCount != null && existingCount > 0) {
+      print('✅ Snapshots already exist, skipping generation');
+      print('   (To regenerate, delete net_worth_snapshots table data first)');
+      return; // Already have snapshots
+    }
+
+    print('🔄 Generating historical snapshots...');
+    // Get the date of the first transaction
+    final firstTransactionResult = await db.query(
+      'transactions',
+      orderBy: 'timestamp ASC',
+      limit: 1,
+    );
+
+    if (firstTransactionResult.isEmpty) {
+      print('⚠️ No transactions found, cannot generate snapshots');
+      return;
+    }
+
+    final firstDate = DateTime.fromMillisecondsSinceEpoch(
+      firstTransactionResult.first['timestamp'] as int,
+    );
+    print('📅 First transaction date: $firstDate');
+
+    // Get all accounts with their initial balances
+    final accounts = await getAccounts();
+    print('💰 Found ${accounts.length} accounts');
+
+    // Generate snapshots for each day from first transaction to today
+    DateTime currentDate = DateTime(
+      firstDate.year,
+      firstDate.month,
+      firstDate.day,
+    );
+    final today = DateTime.now();
+    final endDate = DateTime(today.year, today.month, today.day);
+
+    print('🗓️ Generating snapshots from $currentDate to $endDate');
+    int snapshotCount = 0;
+
+    while (currentDate.isBefore(endDate) ||
+        currentDate.isAtSameMomentAs(endDate)) {
+      // Calculate balance for this date
+      double totalBalance = 0.0;
+
+      for (final account in accounts) {
+        // Start with initial balance
+        double accountBalance = account.initialBalance;
+
+        // Add all transactions up to this date
+        final transactions = await db.query(
+          'transactions',
+          where: 'account_id = ? AND timestamp <= ?',
+          whereArgs: [
+            account.id,
+            currentDate
+                .add(const Duration(hours: 23, minutes: 59))
+                .millisecondsSinceEpoch,
+          ],
+        );
+
+        for (final txnMap in transactions) {
+          final isDebit = (txnMap['is_debit'] as int) == 1;
+          final amount = (txnMap['converted_amount'] as num).toDouble();
+
+          if (isDebit) {
+            accountBalance -= amount;
+          } else {
+            accountBalance += amount;
+          }
+        }
+
+        if (account.isDebt) {
+          totalBalance -= accountBalance;
+        } else {
+          totalBalance += accountBalance;
+        }
+      }
+
+      // Insert snapshot
+      final snapshot = NetWorthSnapshot(
+        id: const Uuid().v4(),
+        totalBalance: totalBalance,
+        date: currentDate,
+      );
+
+      await db.insert('net_worth_snapshots', snapshot.toMap());
+      snapshotCount++;
+
+      // Move to next day
+      currentDate = currentDate.add(const Duration(days: 1));
+    }
+
+    print('✅ Generated $snapshotCount historical snapshots');
+  }
+
+  /// Force upgrade database to version 4 (for existing installations)
+  /// Call this once to upgrade without losing data
+  Future<void> forceUpgradeToV4() async {
+    print('🔧🔧🔧 FORCE UPGRADE TO V4 CALLED 🔧🔧🔧');
+    final db = await database;
+    final currentVersion = await db.getVersion();
+
+    print('Current database version: $currentVersion');
+
+    if (currentVersion < 4) {
+      print('Upgrading database from v$currentVersion to v4...');
+      await _onUpgrade(db, currentVersion, 4);
+      await db.setVersion(4);
+      print('✅ Database upgraded to version 4');
+    } else {
+      print('Database is already at version $currentVersion');
+    }
+  }
+
+  /// Debug method to check database state
+  Future<void> debugDatabaseState() async {
+    final db = await database;
+
+    // Count transactions
+    final txnCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM transactions'),
+    );
+    print('📊 Total transactions: $txnCount');
+
+    // Count accounts
+    final accCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM accounts'),
+    );
+    print('📊 Total accounts: $accCount');
+
+    // Count snapshots
+    final snapCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM net_worth_snapshots'),
+    );
+    print('📊 Total snapshots: $snapCount');
+
+    // Show sample snapshot if exists
+    if (snapCount != null && snapCount > 0) {
+      final sample = await db.query('net_worth_snapshots', limit: 1);
+      print('📊 Sample snapshot: $sample');
+    }
+  }
+
+  /// Clear all net worth snapshots (useful for regeneration after bug fixes)
+  Future<void> clearNetWorthSnapshots() async {
+    final db = await database;
+    await db.delete('net_worth_snapshots');
+    print('🗑️ All net worth snapshots cleared');
   }
 }
