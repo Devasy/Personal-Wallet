@@ -7,6 +7,7 @@ import 'providers/settings_provider.dart';
 import 'providers/currency_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/gamification_provider.dart';
+import 'providers/custom_options_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/expense_screen.dart';
 import 'screens/accounts_screen.dart';
@@ -34,6 +35,9 @@ class PersonalWalletApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
         ChangeNotifierProvider(create: (_) => AccountProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ChangeNotifierProvider(
+          create: (_) => CustomOptionsProvider(DatabaseService()),
+        ),
         ChangeNotifierProvider(
           create: (_) => BudgetProvider(DatabaseService()),
         ),

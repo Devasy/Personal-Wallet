@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/account_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../providers/custom_options_provider.dart';
 import '../models/transaction.dart';
 import '../utils/app_utils.dart';
 
@@ -59,6 +60,16 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
   @override
   void initState() {
     super.initState();
+
+    // Ensure custom options are loaded
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final customOptionsProvider = Provider.of<CustomOptionsProvider>(
+        context,
+        listen: false,
+      );
+      customOptionsProvider.loadAllOptions();
+    });
+
     if (widget.transactionToEdit != null) {
       _initializeFormForEdit();
     }
@@ -350,47 +361,125 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
   }
 
   Widget _buildCategorySelection() {
-    final categories = _isExpense ? _expenseCategories : _incomeCategories;
+    return Consumer<CustomOptionsProvider>(
+      builder: (context, customOptionsProvider, child) {
+        // Get all active categories
+        final allCategories = customOptionsProvider.getAllCategories();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Category',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: categories.contains(_selectedCategory)
-              ? _selectedCategory
-              : categories.first,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            filled: true,
-            fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-          ),
-          items: categories.map((category) {
-            return DropdownMenuItem(
-              value: category,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(_getCategoryIcon(category), size: 20),
-                  const SizedBox(width: 12),
-                  Text(category, overflow: TextOverflow.ellipsis),
-                ],
-              ),
-            );
-          }).toList(),
-          onChanged: (value) {
-            setState(() {
-              _selectedCategory = value!;
-            });
-          },
-        ),
-      ],
+        // Filter by expense/income type based on parent category
+        final categories = allCategories.where((cat) {
+          if (_isExpense) {
+            // Expense categories (exclude Income type)
+            return cat.parentCategory != 'Income';
+          } else {
+            // Income categories
+            return cat.parentCategory == 'Income' ||
+                [
+                  'Salary',
+                  'Freelance',
+                  'Business',
+                  'Investment',
+                  'Gift',
+                  'Bonus',
+                  'Interest',
+                  'Refund',
+                ].contains(cat.name);
+          }
+        }).toList();
+
+        // Ensure selected category is valid for current type
+        if (categories.isNotEmpty &&
+            !categories.any((cat) => cat.name == _selectedCategory)) {
+          // Use first category if selected category not in filtered list
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _selectedCategory = categories.first.name;
+              });
+            }
+          });
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Category',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            categories.isEmpty
+                ? Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    child: const Text(
+                      'No categories available',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
+                : DropdownButtonFormField<String>(
+                    value:
+                        categories.any((cat) => cat.name == _selectedCategory)
+                        ? _selectedCategory
+                        : categories.first.name,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      filled: true,
+                      fillColor: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerLowest,
+                    ),
+                    items: categories.map((category) {
+                      return DropdownMenuItem(
+                        value: category.name,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (category.color != null)
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  color: category.color,
+                                  shape: BoxShape.circle,
+                                ),
+                              )
+                            else
+                              Icon(_getCategoryIcon(category.name), size: 20),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                category.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          _selectedCategory = value;
+                        });
+                      }
+                    },
+                  ),
+          ],
+        );
+      },
     );
   }
 
@@ -554,26 +643,89 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
   }
 
   Widget _buildForWhomInput() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'For Whom',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: _forWhomController,
-          decoration: InputDecoration(
-            hintText: 'Self, Family, Friend, etc.',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            filled: true,
-            fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-          ),
-        ),
-      ],
+    return Consumer<CustomOptionsProvider>(
+      builder: (context, customOptionsProvider, child) {
+        final forWhomOptions = customOptionsProvider.getAllForWhomOptions();
+        final currentValue = _forWhomController.text.trim();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'For Whom',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: forWhomOptions.any((opt) => opt.name == currentValue)
+                  ? currentValue
+                  : null,
+              decoration: InputDecoration(
+                hintText: 'Select or type who this is for',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                filled: true,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+              ),
+              isExpanded: true,
+              items: [
+                // Add a "None" option
+                const DropdownMenuItem<String>(
+                  value: '',
+                  child: Text('None', style: TextStyle(color: Colors.grey)),
+                ),
+                // Add all options
+                ...forWhomOptions.map((option) {
+                  return DropdownMenuItem<String>(
+                    value: option.name,
+                    child: Row(
+                      children: [
+                        if (option.color != null)
+                          Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: option.color,
+                              shape: BoxShape.circle,
+                            ),
+                          )
+                        else
+                          const Icon(Icons.person, size: 20),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            option.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+              onChanged: (value) {
+                setState(() {
+                  _forWhomController.text = value ?? '';
+                });
+              },
+            ),
+            const SizedBox(height: 8),
+            // Add custom entry option
+            TextButton.icon(
+              onPressed: () => _showAddForWhomDialog(customOptionsProvider),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add new option'),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -730,6 +882,10 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
         context,
         listen: false,
       );
+      final customOptionsProvider = Provider.of<CustomOptionsProvider>(
+        context,
+        listen: false,
+      );
 
       final amount = double.parse(_amountController.text);
       final dateTime = DateTime(
@@ -739,6 +895,15 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
         _selectedTime.hour,
         _selectedTime.minute,
       );
+
+      // Get entity IDs for dual-write
+      final categoryEntity = customOptionsProvider.getCategoryByName(
+        _selectedCategory,
+      );
+      final forWhomText = _forWhomController.text.trim();
+      final forWhomEntity = forWhomText.isEmpty
+          ? null
+          : customOptionsProvider.getForWhomByName(forWhomText);
 
       if (widget.transactionToEdit != null) {
         // Update existing transaction
@@ -752,9 +917,9 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
           originalCurrency: accountCurrency,
           convertedAmount: amount,
           category: _selectedCategory,
-          forWhom: _forWhomController.text.trim().isEmpty
-              ? null
-              : _forWhomController.text.trim(),
+          categoryId: categoryEntity?.id,
+          forWhom: forWhomText.isEmpty ? null : forWhomText,
+          forWhomId: forWhomEntity?.id,
           isDebit: _isExpense,
           timestamp: dateTime,
           notes: _notesController.text.trim().isEmpty
@@ -770,9 +935,9 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
           description: _descriptionController.text.trim(),
           amount: amount,
           category: _selectedCategory,
-          forWhom: _forWhomController.text.trim().isEmpty
-              ? null
-              : _forWhomController.text.trim(),
+          categoryId: categoryEntity?.id,
+          forWhom: forWhomText.isEmpty ? null : forWhomText,
+          forWhomId: forWhomEntity?.id,
           isDebit: _isExpense,
           timestamp: dateTime,
           notes: _notesController.text.trim().isEmpty
@@ -812,5 +977,69 @@ class _AddExpenseModalState extends State<AddExpenseModal> {
         );
       }
     }
+  }
+
+  void _showAddForWhomDialog(CustomOptionsProvider provider) {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add "For Whom" Option'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Option name',
+            hintText: 'e.g., Partner, Kids, Pet',
+          ),
+          textCapitalization: TextCapitalization.words,
+          onSubmitted: (_) {
+            if (controller.text.trim().isNotEmpty) {
+              Navigator.pop(context);
+              _addForWhomOptionAndSelect(provider, controller.text.trim());
+            }
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              if (controller.text.trim().isNotEmpty) {
+                Navigator.pop(context);
+                _addForWhomOptionAndSelect(provider, controller.text.trim());
+              }
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _addForWhomOptionAndSelect(
+    CustomOptionsProvider provider,
+    String optionName,
+  ) {
+    provider
+        .addCustomForWhomOption(optionName)
+        .then((_) {
+          setState(() {
+            _forWhomController.text = optionName;
+          });
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Option "$optionName" added')));
+        })
+        .catchError((error) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error: $error'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        });
   }
 }

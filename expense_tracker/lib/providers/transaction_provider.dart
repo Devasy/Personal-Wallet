@@ -57,7 +57,9 @@ class TransactionProvider with ChangeNotifier {
     required String description,
     required double amount,
     required String category,
+    String? categoryId, // New: Reference to categories_v2 table (UUID)
     String? forWhom,
+    String? forWhomId, // New: Reference to for_whom_v2 table (UUID)
     required bool isDebit,
     String? notes,
     DateTime? timestamp,
@@ -78,7 +80,9 @@ class TransactionProvider with ChangeNotifier {
         originalCurrency: accountCurrency, // Use account's currency
         convertedAmount: amount,
         category: category,
+        categoryId: categoryId,
         forWhom: forWhom,
+        forWhomId: forWhomId,
         isDebit: isDebit,
         timestamp: timestamp ?? DateTime.now(),
         notes: notes,

@@ -6,7 +6,9 @@ class Transaction {
   final String originalCurrency;
   final double convertedAmount;
   final String category;
+  final String? categoryId; // Reference to categories_v2 table (UUID)
   final String? forWhom;
+  final String? forWhomId; // Reference to for_whom_v2 table (UUID)
   final bool isDebit; // true = expense, false = income
   final DateTime timestamp;
   final String? notes;
@@ -21,7 +23,9 @@ class Transaction {
     required this.originalCurrency,
     required this.convertedAmount,
     required this.category,
+    this.categoryId,
     this.forWhom,
+    this.forWhomId,
     required this.isDebit,
     required this.timestamp,
     this.notes,
@@ -37,7 +41,9 @@ class Transaction {
     String? originalCurrency,
     double? convertedAmount,
     String? category,
+    String? categoryId,
     String? forWhom,
+    String? forWhomId,
     bool? isDebit,
     DateTime? timestamp,
     String? notes,
@@ -52,7 +58,9 @@ class Transaction {
       originalCurrency: originalCurrency ?? this.originalCurrency,
       convertedAmount: convertedAmount ?? this.convertedAmount,
       category: category ?? this.category,
+      categoryId: categoryId ?? this.categoryId,
       forWhom: forWhom ?? this.forWhom,
+      forWhomId: forWhomId ?? this.forWhomId,
       isDebit: isDebit ?? this.isDebit,
       timestamp: timestamp ?? this.timestamp,
       notes: notes ?? this.notes,
@@ -70,7 +78,9 @@ class Transaction {
       'original_currency': originalCurrency,
       'converted_amount': convertedAmount,
       'category': category,
+      'category_id': categoryId,
       'for_whom': forWhom,
+      'for_whom_id': forWhomId,
       'is_debit': isDebit ? 1 : 0,
       'timestamp': timestamp.millisecondsSinceEpoch,
       'notes': notes,
@@ -88,7 +98,9 @@ class Transaction {
       originalCurrency: map['original_currency'],
       convertedAmount: map['converted_amount'].toDouble(),
       category: map['category'],
+      categoryId: map['category_id'],
       forWhom: map['for_whom'],
+      forWhomId: map['for_whom_id'],
       isDebit: map['is_debit'] == 1,
       timestamp: DateTime.fromMillisecondsSinceEpoch(map['timestamp']),
       notes: map['notes'],

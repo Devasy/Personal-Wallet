@@ -10,6 +10,7 @@ import '../widgets/csv_export_widget.dart';
 import '../models/currency.dart';
 import 'sms_settings_screen.dart';
 import 'animation_demo_screen.dart';
+import 'manage_categories_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -59,6 +60,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           return ListView(
             children: [
+              // Categories & Options
+              SettingsSection(
+                title: 'Categories & Options',
+                children: [
+                  SettingsTile(
+                    leading: const Icon(Icons.category),
+                    title: 'Manage Categories',
+                    subtitle: 'Add custom categories and "for whom" options',
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _navigateToManageCategories(),
+                  ),
+                ],
+              ),
+
               // Import/Export Settings
               SettingsSection(
                 title: 'Import & Export',
@@ -462,6 +477,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const SmsSettingsScreen()),
+    );
+  }
+
+  void _navigateToManageCategories() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ManageCategoriesScreen(),
+      ),
     );
   }
 
