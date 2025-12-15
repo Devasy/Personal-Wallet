@@ -39,7 +39,7 @@ dependencies:
   # SMS and Permissions
   flutter_sms_inbox: ^1.0.4
   permission_handler: ^12.0.1
-  shared_preferences: ^2.3.2
+  shared_preferences: ^2.5.4
   logger: ^2.6.1
 
 dev_dependencies:
