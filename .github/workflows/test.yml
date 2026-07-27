@@ -1,0 +1,73 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+      - 'r[0-9]+.[0-9]+.*'
+    paths:
+      - 'expense_tracker/**'
+      - '.github/workflows/test.yml'
+  pull_request:
+    branches:
+      - main
+      - 'r[0-9]+.[0-9]+.*'
+    paths:
+      - 'expense_tracker/**'
+      - '.github/workflows/test.yml'
+  release:
+    types: [published]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        id: flutter-action
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: './expense_tracker/pubspec.yaml'
+          channel: 'stable'
+          cache: true
+          pub-cache-key: "flutter-pub-:os:-:channel:-:version:-:arch:-${{ hashFiles('expense_tracker/pubspec.lock') }}"
+
+      - name: Install dependencies
+        if: steps.flutter-action.outputs.CACHE-HIT != 'true'
+        working-directory: ./expense_tracker
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: ./expense_tracker
+        run: |
+          set -o pipefail
+          # Only fail on errors, ignore warnings and info messages
+          flutter analyze --no-fatal-infos --no-fatal-warnings | tee analyze_output.txt
+          
+          # Extract and display the summary of issues
+          SUMMARY=$(tail -n 1 analyze_output.txt)
+          echo "Analysis Summary: $SUMMARY"
+          echo "### Analysis Summary" >> $GITHUB_STEP_SUMMARY
+          echo "$SUMMARY" >> $GITHUB_STEP_SUMMARY
+
+      - name: Run tests
+        working-directory: ./expense_tracker
+        run: flutter test --coverage
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          files: expense_tracker/coverage/lcov.info
+          token: ${{ secrets.CODECOV_TOKEN }}
+          slug: Devasy23/Personal-Wallet

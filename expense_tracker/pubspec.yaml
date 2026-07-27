@@ -1,11 +1,12 @@
 name: personal_wallet
-description: "Personal expense tracker and wallet management app"
+description: "AI-powered personal wealth management and expense tracker"
 publish_to: 'none'
 version: 1.0.1+2
 homepage: https://github.com/Devasy23/Personal-Wallet
 
 environment:
-  sdk: ^3.9.0
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
 
 dependencies:
   flutter:
@@ -15,38 +16,34 @@ dependencies:
   provider: ^6.1.2
   
   # Database
-  sqflite: ^2.3.3
+  sqflite: ^2.4.2
   path: ^1.9.0
   
   # Charts
-  fl_chart: ^1.1.1
+  fl_chart: ^1.2.0
   
   # Utilities
   intl: ^0.20.2
   uuid: ^4.4.2
+  shared_preferences: ^2.5.0
+  logger: ^2.6.1
   
   # File handling
-  file_picker: ^10.3.3
+  file_picker: ^11.0.2
   csv: ^6.0.0
-  path_provider: ^2.1.4
+  path_provider: ^2.1.5
   
   # Animations
   animations: ^2.0.11
   
   # Material You dynamic colors
   dynamic_color: ^1.7.0
-  
-  # SMS and Permissions
-  flutter_sms_inbox: ^1.0.4
-  permission_handler: ^12.0.1
-  shared_preferences: ^2.3.2
-  logger: ^2.6.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^6.0.0
-  flutter_launcher_icons: ^0.14.1
+  flutter_lints: ^7.0.0
+  flutter_launcher_icons: ^0.14.3
 
 flutter:
   uses-material-design: true
@@ -58,5 +55,6 @@ flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assets/images/app_icon.png"
-  min_sdk_android: 21
+  min_sdk_android: 24
   remove_alpha_ios: true
+

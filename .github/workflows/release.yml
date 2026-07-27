@@ -2,147 +2,153 @@ name: Release Build
 
 on:
   push:
-    tags:
-      - 'v*.*.*'
+    branches:
+      - main
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Release version (e.g., v1.0.0)'
-        required: true
-        type: string
 
-env:
-  FLUTTER_VERSION: '3.35.2'
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  analysis:
-    name: Code Analysis
+  release:
+    name: Build and Release APK
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+    permissions:
+      contents: write      # Required to create releases and push commits
+      pull-requests: read  # Required to read merged PRs for release notes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: 'stable'
-          cache: true
+          fetch-depth: 0  # Fetch all history for proper versioning
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Get dependencies
-        working-directory: expense_tracker
-        run: flutter pub get
-
-      - name: Analyze project source
-        working-directory: expense_tracker
-        run: flutter analyze
-        continue-on-error: true
-
-      - name: Check formatting
-        working-directory: expense_tracker
-        run: dart format --output=none .
-        continue-on-error: true
-
-      - name: Run tests
-        working-directory: expense_tracker
-        run: flutter test
-
-  create-release:
-    name: Create GitHub Release
-    runs-on: ubuntu-latest
-    needs: analysis
-    outputs:
-      upload_url: ${{ steps.create_release.outputs.upload_url }}
-      release_id: ${{ steps.create_release.outputs.id }}
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
-
-      - name: Get version from tag or input
-        id: get_version
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "VERSION=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
-          else
-            echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ steps.get_version.outputs.VERSION }}
-          release_name: Personal Wallet ${{ steps.get_version.outputs.VERSION }}
-          body: |
-            ## What's Changed
-            
-            Release notes will be updated manually.
-            
-            ### Downloads
-            - **Android APK**: Download the APK file for sideloading
-            - **Android AAB**: App Bundle for Google Play Store distribution
-            
-            ### Installation
-            - **Android**: Enable "Install from unknown sources" and install the APK
-            
-            Full Changelog: https://github.com/Devasy23/Personal-Wallet/compare/v1.0.0...${{ steps.get_version.outputs.VERSION }}
-          draft: false
-          prerelease: false
-
-  build-android-release:
-    name: Build Android Release
-    runs-on: ubuntu-latest
-    needs: create-release
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
-
-      - name: Setup Java
+      - name: Set up Java
         uses: actions/setup-java@v5
         with:
-          distribution: 'zulu'
+          distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Setup Gradle Build Cache
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: './expense_tracker/pubspec.yaml'
           channel: 'stable'
           cache: true
+          pub-cache-key: "flutter-pub-:os:-:channel:-:version:-:arch:-${{ hashFiles('expense_tracker/pubspec.lock') }}"
 
-      - name: Get dependencies
-        working-directory: expense_tracker
+      - name: Install dependencies
+        working-directory: ./expense_tracker
         run: flutter pub get
 
-      - name: Build Android APK Release
-        working-directory: expense_tracker
-        run: flutter build apk --release --target-platform android-arm64
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(grep '^version:' expense_tracker/pubspec.yaml | sed 's/version: //' | cut -d'+' -f1)
+          echo "value=$VERSION" >> $GITHUB_OUTPUT
 
-      - name: Build Android App Bundle
-        working-directory: expense_tracker
-        run: flutter build appbundle --release
+      - name: Get merged PRs for release notes
+        if: github.event_name == 'push'
+        id: merged_prs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Find the previous release tag
+          PREV_TAG=$(git tag --sort=-version:refname | grep '^v' | head -1)
 
-      - name: Upload APK to Release
-        uses: actions/upload-release-asset@v1
+          if [ -n "$PREV_TAG" ]; then
+            SINCE_DATE=$(git log -1 --format=%aI "$PREV_TAG")
+            PR_LIST=$(gh pr list \
+              --state merged \
+              --base main \
+              --limit 50 \
+              --search "merged:>=${SINCE_DATE}" \
+              --json number,title,author \
+              --template '{{range .}}- #{{.number}} {{.title}} (@{{.author.login}}){{"\n"}}{{end}}' 2>/dev/null || echo "")
+          else
+            PR_LIST=$(gh pr list \
+              --state merged \
+              --base main \
+              --limit 10 \
+              --json number,title,author \
+              --template '{{range .}}- #{{.number}} {{.title}} (@{{.author.login}}){{"\n"}}{{end}}' 2>/dev/null || echo "")
+          fi
+
+          [ -z "$PR_LIST" ] && PR_LIST="_No merged pull requests found since the last release._"
+
+          {
+            echo "list<<EOF"
+            echo "$PR_LIST"
+            echo "EOF"
+          } >> $GITHUB_OUTPUT
+
+      - name: Build APK
+        working-directory: ./expense_tracker
+        run: flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/app/outputs/symbols
+
+      - name: Build App Bundle
+        working-directory: ./expense_tracker
+        run: flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols-aab
+
+      - name: Rename APKs
+        run: |
+          V="${{ steps.version.outputs.value }}"
+          DIR="expense_tracker/build/app/outputs/flutter-apk"
+          mv "$DIR/app-arm64-v8a-release.apk"   "$DIR/personal-wallet-v${V}-arm64-v8a.apk"   2>/dev/null || true
+          mv "$DIR/app-armeabi-v7a-release.apk" "$DIR/personal-wallet-v${V}-armeabi-v7a.apk" 2>/dev/null || true
+          mv "$DIR/app-x86_64-release.apk"      "$DIR/personal-wallet-v${V}-x86_64.apk"      2>/dev/null || true
+
+      - name: Rename AAB
+        run: |
+          V="${{ steps.version.outputs.value }}"
+          DIR="expense_tracker/build/app/outputs/bundle/release"
+          mv "$DIR/app-release.aab" "$DIR/personal-wallet-v${V}.aab" 2>/dev/null || true
+
+      - name: Sanitize ref name for artifact
+        id: sanitize_ref
+        run: echo "ref_name=$(echo '${{ github.ref_name }}' | tr '/' '-')" >> $GITHUB_OUTPUT
+
+      - name: Upload APK artifact (manual run)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: personal-wallet-v${{ steps.version.outputs.value }}-${{ steps.sanitize_ref.outputs.ref_name }}
+          path: |
+            expense_tracker/build/app/outputs/flutter-apk/personal-wallet-v${{ steps.version.outputs.value }}-*.apk
+            expense_tracker/build/app/outputs/bundle/release/personal-wallet-v${{ steps.version.outputs.value }}.aab
+          retention-days: 7
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.version.outputs.value }}
+          name: Personal Wallet v${{ steps.version.outputs.value }}
+          body: |
+            ## Personal Wallet v${{ steps.version.outputs.value }}
+
+            ### 📱 Download
+            Download the APK file below to install on your Android device.
+            The AAB file is for Google Play Store distribution.
+
+            ### 🔀 Merged Pull Requests
+            ${{ steps.merged_prs.outputs.list }}
+
+            ### 📊 Build Information
+            - **Version**: ${{ steps.version.outputs.value }}
+            - **Build Date**: ${{ github.event.head_commit.timestamp }}
+            - **Commit**: ${{ github.sha }}
+          files: |
+            expense_tracker/build/app/outputs/flutter-apk/personal-wallet-v${{ steps.version.outputs.value }}-*.apk
+            expense_tracker/build/app/outputs/bundle/release/personal-wallet-v${{ steps.version.outputs.value }}.aab
+          draft: false
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ needs.create-release.outputs.upload_url }}
-          asset_path: expense_tracker/build/app/outputs/flutter-apk/app-release.apk
-          asset_name: personal-wallet-android.apk
-          asset_content_type: application/vnd.android.package-archive
-
-      - name: Upload AAB to Release
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ needs.create-release.outputs.upload_url }}
-          asset_path: expense_tracker/build/app/outputs/bundle/release/app-release.aab
-          asset_name: personal-wallet-android.aab
-          asset_content_type: application/octet-stream
